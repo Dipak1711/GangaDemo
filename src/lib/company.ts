@@ -23,8 +23,34 @@ export function ownerRole(companyType: string): { one: string; many: string } {
 }
 
 export const blankOwner = (owners: CompanyOwner[]): CompanyOwner => ({
-  id: uid('own'), code: nextCode(owners.map((o) => o.code), CODE_FORMATS.owner), salutation: '', name: '', mobile: '', email: '',
+  id: uid('own'), code: nextCode(owners.map((o) => o.code), CODE_FORMATS.owner), salutation: '', name: '', designation: '', mobile: '', email: '',
 })
+
+/** Usual designations for each company type, offered as suggestions (any text is allowed). */
+export function designationsFor(companyType: string): string[] {
+  switch (companyType) {
+    case 'Proprietorship': return ['Proprietor']
+    case 'Partnership': return ['Managing Partner', 'Working Partner', 'Partner', 'Sleeping Partner']
+    case 'LLP': return ['Designated Partner', 'Partner']
+    case 'Private Limited': return ['Managing Director', 'Director', 'Whole-time Director', 'Independent Director']
+    default: return ['Owner', 'Partner', 'Director']
+  }
+}
+
+/** What the share column means for a company type, or null when it doesn't apply (a proprietor owns 100%). */
+export function shareLabel(companyType: string): string | null {
+  if (companyType === 'Proprietorship') return null
+  if (companyType === 'Private Limited') return 'Shareholding %'
+  return 'Profit share %'
+}
+
+/** How each company type is owned — shown on the Owner Profile page. */
+export const OWNERSHIP_GUIDE: Array<{ type: string; who: string; note: string }> = [
+  { type: 'Proprietorship', who: '1 Proprietor', note: 'One person owns and runs the business.' },
+  { type: 'Partnership', who: '2+ Partners', note: 'Partners share profit as per the partnership deed.' },
+  { type: 'LLP', who: '2+ Designated partners', note: 'Partners with limited liability under the LLP Act.' },
+  { type: 'Private Limited', who: '2+ Directors', note: 'Directors run the company; shareholders own it.' },
+]
 export const blankContact = (): CompanyContact => ({ id: uid('ct'), department: '', label: '', email: '', mobile: '', whatsapp: '' })
 export const blankSocial = (): SocialLink => ({ id: uid('sl'), platform: '', url: '' })
 export const blankRegistration = (): RegistrationEntry => ({ key: uid('reg'), custom: true, type: '', number: '', fileName: '', history: [] })
@@ -54,7 +80,11 @@ const trimAll = <T extends object>(o: T): T =>
 
 /** Ready to store: trimmed, empty extra rows dropped, a proprietorship kept to one owner, and the single-value fields set from the lists. */
 export function prepareCompany(c: Company): Company {
-  const owners = (isSingleOwner(c.companyType) ? (c.owners ?? []).slice(0, 1) : c.owners ?? []).map(trimAll)
+  const owners = (isSingleOwner(c.companyType) ? (c.owners ?? []).slice(0, 1) : c.owners ?? []).map(trimAll).map((o) => ({
+    ...o,
+    // A proprietor owns the whole business; empty shares are left out rather than stored as NaN.
+    share: isSingleOwner(c.companyType) ? 100 : o.share === undefined || Number.isNaN(o.share) ? undefined : o.share,
+  }))
   const contacts = (c.contacts ?? []).map(trimAll)
   const registrations = (c.registrations ?? []).map((r) => ({ ...r, type: r.type.trim(), number: (r.number ?? '').trim() }))
   const socialLinks = (c.socialLinks ?? []).map(trimAll).filter((l) => l.platform || l.url)
@@ -85,9 +115,13 @@ export function validateCompany(c: Company): Record<string, string> {
   if (!owners.length) e.owners = 'Add at least one owner.'
   owners.forEach((o, i) => {
     if (!o.name.trim()) e[`owners.${i}.name`] = 'Name is required.'
+    if (o.share !== undefined && (Number.isNaN(o.share) || o.share < 0 || o.share > 100)) e[`owners.${i}.share`] = 'Between 0 and 100.'
     if (o.mobile.trim() && !phoneOk(o.mobile)) e[`owners.${i}.mobile`] = 'Enter a 10-digit mobile number.'
     if (o.email.trim() && !EMAIL.test(o.email.trim())) e[`owners.${i}.email`] = 'Enter a valid email address.'
   })
+
+  const totalShare = owners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0)
+  if (shareLabel(c.companyType) && totalShare > 100.0001) e.owners = `Shares add up to ${totalShare}% — they can't be more than 100%.`
 
   for (const r of c.registrations ?? []) {
     const n = (r.number ?? '').trim()

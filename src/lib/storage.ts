@@ -52,6 +52,11 @@ function mergeWithDefaults(parsed: Partial<Database>): Database {
   }
   const out = merged as unknown as Database
   out.version = DB_VERSION
+  if (parsed.company) {
+    for (const key of ['owners', 'contacts', 'registrations', 'documents', 'socialLinks'] as const) {
+      if (!(key in parsed.company)) delete out.company[key]
+    }
+  }
   repairSampleGstins(out)
   return out
 }

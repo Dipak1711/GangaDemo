@@ -53,8 +53,12 @@ export interface CompanyOwner {
   code: string
   salutation: string
   name: string
+  /** Role in the business, e.g. Managing Director, Working Partner. */
+  designation?: string
   mobile: string
   email: string
+  /** Shareholding (company) or profit share (partnership), in percent. */
+  share?: number
 }
 /** A department-wise contact point of the company. */
 export interface CompanyContact {

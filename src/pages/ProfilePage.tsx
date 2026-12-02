@@ -16,7 +16,7 @@ import { CascadingAddressFields, readAddress, validateAddress, writeAddress, typ
 import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
 import { RegistrationManager } from '@/components/common/RegistrationManager'
 import { dropdownOptions } from '@/lib/dropdowns'
-import { blankContact, blankOwner, blankSocial, DEFAULT_REGISTRATIONS, isSingleOwner, normalizeCompany, ownerRole, prepareCompany, validateCompany } from '@/lib/company'
+import { blankContact, blankOwner, blankSocial, DEFAULT_REGISTRATIONS, designationsFor, isSingleOwner, normalizeCompany, OWNERSHIP_GUIDE, ownerRole, prepareCompany, shareLabel, validateCompany } from '@/lib/company'
 import { cn } from '@/lib/utils'
 
 /** Where each address part lives on the company record. */
@@ -95,6 +95,8 @@ export function ProfilePage() {
   const single = isSingleOwner(form.companyType)
   const role = ownerRole(form.companyType)
   const shownOwners = single ? owners.slice(0, 1) : owners
+  const shareText = shareLabel(form.companyType)
+  const totalShare = Math.round(shownOwners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0) * 100) / 100
   const setOwner = (i: number, patch: Partial<CompanyOwner>) => { setField('owners', owners.map((o, j) => (j === i ? { ...o, ...patch } : o))); clear(`owners.${i}`, 'owners') }
   const setContact = (i: number, patch: Partial<CompanyContact>) => { setField('contacts', contacts.map((c, j) => (j === i ? { ...c, ...patch } : c))); clear(`contacts.${i}`, 'contacts') }
   const setSocial = (i: number, patch: Partial<SocialLink>) => { setField('socialLinks', socialLinks.map((s, j) => (j === i ? { ...s, ...patch } : s))); clear(`social.${i}`) }
@@ -185,7 +187,7 @@ export function ProfilePage() {
               {shownOwners.map((o, i) => (
                 <div key={o.id} className="flex items-start gap-2 rounded-lg bg-surface p-3 ring-1 ring-silver-200">
                   <Badge tone="info" className="mt-[34px] shrink-0 font-mono">{o.code}</Badge>
-                  <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-[110px_1.3fr_1fr_1.3fr]">
+                  <div className={cn('grid min-w-0 flex-1 gap-3 sm:grid-cols-2', shareText ? 'lg:grid-cols-[110px_1fr_1fr_130px]' : 'lg:grid-cols-[110px_1fr_1fr]')}>
                     <Field label="Salutation">
                       <Select value={o.salutation} onChange={(e) => setOwner(i, { salutation: e.target.value })}>
                         <option value="">—</option>
@@ -195,18 +197,36 @@ export function ProfilePage() {
                     <Field label={`${role.one} name`} required error={errors[`owners.${i}.name`]}>
                       <Input value={o.name} onChange={(e) => setOwner(i, { name: e.target.value })} invalid={Boolean(errors[`owners.${i}.name`])} />
                     </Field>
+                    <Field label="Designation" hint={i === 0 ? 'Pick a suggestion or type' : undefined}>
+                      <Input value={o.designation ?? ''} onChange={(e) => setOwner(i, { designation: e.target.value })} list="owner-designations" placeholder={designationsFor(form.companyType)[0]} />
+                    </Field>
+                    {shareText ? (
+                      <Field label={shareText} error={errors[`owners.${i}.share`]}>
+                        <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.share === undefined || Number.isNaN(o.share) ? '' : String(o.share)} onChange={(e) => setOwner(i, { share: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.share`])} placeholder="%" />
+                      </Field>
+                    ) : null}
+                    <div className={cn('grid gap-3 sm:col-span-2 sm:grid-cols-2', shareText ? 'lg:col-span-4' : 'lg:col-span-3')}>
                     <Field label="Mobile" error={errors[`owners.${i}.mobile`]}>
                       <Input type="tel" value={o.mobile} onChange={(e) => setOwner(i, { mobile: e.target.value })} invalid={Boolean(errors[`owners.${i}.mobile`])} placeholder="+91 98250 12345" />
                     </Field>
                     <Field label="Email" error={errors[`owners.${i}.email`]}>
                       <Input type="email" value={o.email} onChange={(e) => setOwner(i, { email: e.target.value })} invalid={Boolean(errors[`owners.${i}.email`])} />
                     </Field>
+                    </div>
                   </div>
                   {!single && canEdit && shownOwners.length > 1 ? <RemoveRow label={`Remove ${o.name || role.one.toLowerCase()}`} onClick={() => setField('owners', owners.filter((_, j) => j !== i))} /> : null}
                 </div>
               ))}
             </div>
-            {!single && form.companyType && shownOwners.length < 2 ? <p className="mt-2 text-xs text-silver-600">A {form.companyType.toLowerCase()} usually has at least two {role.many.toLowerCase()}.</p> : null}
+            <datalist id="owner-designations">{designationsFor(form.companyType).map((d) => <option key={d} value={d} />)}</datalist>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-silver-600">
+              <span>{!single && form.companyType && shownOwners.length < 2 ? `A ${form.companyType.toLowerCase()} usually has at least two ${role.many.toLowerCase()}.` : single ? 'A proprietor owns 100% of the business.' : ''}</span>
+              {shareText && shownOwners.length > 1 ? (
+                <span className={cn('tnum font-semibold', totalShare === 100 ? 'text-emerald-700' : totalShare > 100 ? 'text-rose-700' : 'text-amber-700')}>
+                  Total {shareText.replace(' %', '').toLowerCase()}: {totalShare}%{totalShare === 100 ? ' ✓' : totalShare > 100 ? ' — over 100%' : ' — not yet 100%'}
+                </span>
+              ) : null}
+            </div>
           </div>
         </FormSection>
 
@@ -339,17 +359,40 @@ export function OwnerProfilePage() {
   const { canEdit } = useAccess()
   const navigate = useNavigate()
   const company = normalizeCompany(db.company)
-  const role = ownerRole(company.companyType)
-  const owners = (isSingleOwner(company.companyType) ? company.owners?.slice(0, 1) : company.owners)?.filter((o) => o.name.trim()) ?? []
+  const type = company.companyType
+  const role = ownerRole(type)
+  const shareText = shareLabel(type)
+  const owners = (isSingleOwner(type) ? company.owners?.slice(0, 1) : company.owners)?.filter((o) => o.name.trim()) ?? []
+  const totalShare = Math.round(owners.reduce((sum, o) => sum + (o.share ?? 0), 0) * 100) / 100
+  const complete = owners.filter((o) => o.mobile && o.email).length
   const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
-  const editButton: ReactNode = canEdit ? <Button icon={<Pencil className="h-4 w-4" />} onClick={() => navigate('/company/profile#owners')}>Edit owners</Button> : undefined
+  const editOwners = () => navigate('/company/profile#owners')
+
+  const tiles: Array<{ label: string; value: ReactNode; note: string }> = [
+    { label: 'Company type', value: type || '—', note: type ? 'Set on My Profile → Identity' : 'Not chosen yet' },
+    { label: role.many, value: owners.length, note: owners.length === 1 ? `1 ${role.one.toLowerCase()} recorded` : `${owners.length} recorded` },
+    { label: shareText ? `Total ${shareText.replace(' %', '').toLowerCase()}` : 'Ownership', value: shareText ? `${totalShare}%` : '100%', note: shareText ? (totalShare === 100 ? 'Fully allocated' : `${Math.max(0, 100 - totalShare)}% not allocated`) : 'Proprietor owns everything' },
+    { label: 'Contact details', value: `${complete} of ${owners.length}`, note: complete === owners.length ? 'Mobile and email on file for all' : 'Some are missing mobile or email' },
+  ]
 
   return (
     <>
       <PageHeader title="Owner Profile" eyebrow="Company Profile" icon={<UserRound className="h-5 w-5" />}
-        description={`${role.many} of ${company.name}${company.companyType ? ` (${company.companyType})` : ''}. Kept in step with My Profile → Identity.`} actions={editButton} />
+        description={`The people who own and run ${company.name.replace(/\.+$/, '')}.${type ? ` A ${type} is run by its ${role.many.toLowerCase()}.` : ''}`}
+        actions={canEdit ? <Button icon={<Pencil className="h-4 w-4" />} onClick={editOwners}>Edit owners</Button> : undefined} />
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {tiles.map((t) => (
+          <Card key={t.label} className="py-4">
+            <p className="text-[11px] font-bold tracking-[0.08em] text-silver-600 uppercase">{t.label}</p>
+            <p className="tnum mt-1 text-xl font-bold text-navy-900">{t.value}</p>
+            <p className="mt-0.5 text-xs text-silver-600">{t.note}</p>
+          </Card>
+        ))}
+      </div>
+
       {owners.length === 0 ? (
-        <EmptyState icon={<UserRound className="h-5 w-5" />} title="No owners recorded yet" description="Add the proprietor, partners or directors under My Profile → Identity." />
+        <EmptyState icon={<UserRound className="h-5 w-5" />} title="No owners recorded yet" description="Choose the company type and add the proprietor, partners or directors under My Profile → Identity." />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {owners.map((o) => (
@@ -358,17 +401,53 @@ export function OwnerProfilePage() {
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-[#f58a4e] to-[#d9622a] text-base font-bold text-white">{initials(o.name) || '?'}</span>
                 <div className="min-w-0 flex-1">
                   <h3 className="truncate text-[15px] font-bold text-navy-900">{[o.salutation, o.name].filter(Boolean).join(' ')}</h3>
-                  <p className="mt-0.5 flex items-center gap-2 text-xs text-silver-600"><Badge tone="info" className="font-mono">{o.code}</Badge> {role.one}</p>
+                  <p className="mt-0.5 truncate text-sm text-silver-700">{o.designation || role.one}</p>
                 </div>
+                <Badge tone="info" className="shrink-0 font-mono">{o.code}</Badge>
               </div>
-              <div className="mt-4 flex flex-col gap-1.5 text-sm">
-                {o.mobile ? <a href={`tel:${o.mobile.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sapphire-700 hover:underline"><Phone className="h-4 w-4" /> {o.mobile}</a> : <span className="flex items-center gap-2 text-silver-500"><Phone className="h-4 w-4" /> No mobile</span>}
-                {o.email ? <a href={`mailto:${o.email}`} className="flex items-center gap-2 text-sapphire-700 hover:underline"><Mail className="h-4 w-4" /> {o.email}</a> : <span className="flex items-center gap-2 text-silver-500"><Mail className="h-4 w-4" /> No email</span>}
+              {shareText ? (
+                <div className="mt-4">
+                  <div className="flex justify-between text-xs text-silver-600"><span>{shareText.replace(' %', '')}</span><span className="tnum font-semibold text-navy-900">{o.share !== undefined ? `${o.share}%` : '—'}</span></div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-silver-100"><div className="h-full rounded-full bg-linear-to-r from-[#f58a4e] to-[#d9622a]" style={{ width: `${Math.min(100, Math.max(0, o.share ?? 0))}%` }} /></div>
+                </div>
+              ) : null}
+              <div className="mt-4 flex flex-col gap-1.5 border-t border-silver-200 pt-3 text-sm">
+                {o.mobile ? <a href={`tel:${o.mobile.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sapphire-700 hover:underline"><Phone className="h-4 w-4" /> {o.mobile}</a> : <span className="flex items-center gap-2 text-amber-700"><Phone className="h-4 w-4" /> Mobile not added</span>}
+                {o.email ? <a href={`mailto:${o.email}`} className="flex items-center gap-2 text-sapphire-700 hover:underline"><Mail className="h-4 w-4" /> {o.email}</a> : <span className="flex items-center gap-2 text-amber-700"><Mail className="h-4 w-4" /> Email not added</span>}
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      <Card>
+        <CardHeader title="How this page works" subtitle="Owners are entered once, on My Profile, and shown here" accent="sapphire" />
+        <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <ol className="flex flex-col gap-3 text-sm text-navy-800">
+            {[
+              <>On <strong>My Profile → Identity</strong>, choose the <strong>Company type</strong>.</>,
+              <>Add each owner there: name, designation, {shareText ? 'share %, ' : ''}mobile and email. Each gets a code (OWN-01, OWN-02 …).</>,
+              <>Click <strong>Save changes</strong>. This page updates by itself, so there is nothing to enter twice.</>,
+            ].map((step, i) => (
+              <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sapphire-100 text-xs font-bold text-sapphire-700">{i + 1}</span><span>{step}</span></li>
+            ))}
+            {canEdit ? <li><Button variant="outline" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={editOwners}>Go to My Profile → Owners</Button></li> : null}
+          </ol>
+          <div className="overflow-hidden rounded-xl ring-1 ring-silver-200">
+            <table className="w-full text-sm">
+              <thead className="bg-silver-50 text-left text-[11px] font-bold tracking-[0.06em] text-silver-600 uppercase"><tr><th className="px-3 py-2">Company type</th><th className="px-3 py-2">Who is recorded</th></tr></thead>
+              <tbody className="divide-y divide-silver-200">
+                {OWNERSHIP_GUIDE.map((g) => (
+                  <tr key={g.type} className={cn(g.type === type && 'bg-sapphire-50')}>
+                    <td className="px-3 py-2 font-semibold text-navy-900">{g.type}{g.type === type ? <Badge tone="info" className="ml-2">Yours</Badge> : null}</td>
+                    <td className="px-3 py-2"><span className="font-medium text-navy-800">{g.who}</span><span className="block text-xs text-silver-600">{g.note}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </Card>
     </>
   )
 }

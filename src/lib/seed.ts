@@ -58,6 +58,16 @@ export function createSeedDatabase(): Database {
     city: 'Rajkot', taluka: 'Rajkot', district: 'Rajkot', state: 'Gujarat', country: 'India', pin: '360004',
     website: 'www.gangaagro.example', whatsapp: '+91 98250 12345', facebook: '', instagram: '', linkedin: '', youtube: '',
     currency: 'INR', financialYearStart: `${new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1}-04-01`,
+    owners: [
+      { id: 'own1', code: 'OWN-01', salutation: 'Mr.', name: 'Hasmukh Patel', designation: 'Managing Director', mobile: '+91 98250 12345', email: 'hasmukh@gangaagro.example', share: 60 },
+      { id: 'own2', code: 'OWN-02', salutation: 'Mrs.', name: 'Sunita Patel', designation: 'Director', mobile: '+91 98250 54321', email: 'sunita@gangaagro.example', share: 40 },
+    ],
+    contacts: [
+      { id: 'ct1', department: 'Management', label: 'Head office', email: 'accounts@gangaagro.example', mobile: '+91 98250 12345', whatsapp: '+91 98250 12345' },
+      { id: 'ct2', department: 'Sales & Marketing', label: 'Priya Shah', email: 'sales@gangaagro.example', mobile: '+91 98250 11001', whatsapp: '+91 98250 11001' },
+      { id: 'ct3', department: 'Finance & Accounts', label: 'Nirali Joshi', email: 'finance@gangaagro.example', mobile: '+91 98250 11005', whatsapp: '' },
+    ],
+    socialLinks: [{ id: 'sl1', platform: 'IndiaMART', url: 'https://www.indiamart.com/ganga-agro' }],
   }
 
   const organizations: Organization[] = [
