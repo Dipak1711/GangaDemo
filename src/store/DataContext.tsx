@@ -46,7 +46,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const keep = new Set<string>()
     const collect = (docs: unknown) => {
-      if (Array.isArray(docs)) docs.forEach((d) => { if (d && typeof d === 'object' && typeof (d as { id?: unknown }).id === 'string') keep.add((d as { id: string }).id) })
+      if (!Array.isArray(docs)) return
+      for (const d of docs as Array<{ id?: unknown; history?: unknown }>) {
+        if (!d || typeof d !== 'object') continue
+        if (typeof d.id === 'string') keep.add(d.id)
+        // Earlier versions keep their files too.
+        if (Array.isArray(d.history)) for (const h of d.history as Array<{ id?: unknown }>) if (typeof h?.id === 'string') keep.add(h.id)
+      }
     }
     dbRef.current.parties.forEach((p) => collect(p.documents))
     dbRef.current.trash.forEach((t) => collect(t.record.documents))

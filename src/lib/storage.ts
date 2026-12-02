@@ -23,6 +23,18 @@ export function saveDatabase(db: Database): void {
   }
 }
 
+/**
+ * Early sample data gave parties 12-character GSTINs (24AA1234C1Z5), which the
+ * 15-character GSTIN check rightly rejects, so those records could never be
+ * saved again. Only that exact sample pattern is rewritten; real GSTINs are untouched.
+ */
+function repairSampleGstins(db: Database): void {
+  for (const party of db.parties ?? []) {
+    const match = /^24AA(\d{4})C1Z(\d)$/.exec(party.gstin ?? '')
+    if (match) party.gstin = `24AAACA${match[1]}C1Z${match[2]}`
+  }
+}
+
 /** Fill any collection missing from an older / partial payload with seed defaults. */
 function mergeWithDefaults(parsed: Partial<Database>): Database {
   const seed = createSeedDatabase()
@@ -40,6 +52,7 @@ function mergeWithDefaults(parsed: Partial<Database>): Database {
   }
   const out = merged as unknown as Database
   out.version = DB_VERSION
+  repairSampleGstins(out)
   return out
 }
 

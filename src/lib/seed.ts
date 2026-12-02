@@ -222,7 +222,7 @@ export function createSeedDatabase(): Database {
     return {
       id: nid('pt'), code, type, name, printName: name, accountGroupId: type === 'Vendor' ? 'ag2' : 'ag1', category: type === 'Customer' ? 'Registered person' : type === 'Vendor' ? 'Manufacturer' : 'Dealer',
       contactPerson: name.split(' ')[0], phone: `+91 ${phoneSeed}`, phone2: '', email: `${name.split(' ')[0].toLowerCase()}@mail.example`, fax: '',
-      gstin: type === 'Customer' && rand() > 0.5 ? '' : `24AA${Math.floor(1000 + rand() * 8999)}C1Z${Math.floor(rand() * 9)}`, pan: '', aadhar: '', tin: '', iec: '', msme: '', msmeType: '',
+      gstin: type === 'Customer' && rand() > 0.5 ? '' : `24AAACA${Math.floor(1000 + rand() * 8999)}C1Z${Math.floor(rand() * 9)}`, pan: '', aadhar: '', tin: '', iec: '', msme: '', msmeType: '',
       country: 'India', state: 'Gujarat', district, city, address: `${Math.floor(rand() * 90 + 1)}, Main Road, ${city}`, pin: '360001',
       bankName: type === 'Customer' ? '' : 'Bank of Baroda', accountNo: type === 'Customer' ? '' : String(Math.floor(1e11 + rand() * 9e11)), ifsc: type === 'Customer' ? '' : 'BARB0RAJKOT',
       openingBalance: 0, balanceType: 'Dr', creditDays: type === 'Vendor' ? 30 : 30, status: 'Active', documents: [], ...extra,

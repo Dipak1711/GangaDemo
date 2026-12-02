@@ -96,6 +96,22 @@ export function opts<T extends Record<string, any>>(list: T[], label: keyof T & 
   return list.map((entry) => ({ value: String(entry[value]), label: String(entry[label]) }))
 }
 
+/** Scroll the open dialog so its first error is visible, and put the cursor in that field. */
+function revealFirstError() {
+  const dialog = document.querySelector<HTMLElement>('[role=dialog]')
+  const target = dialog?.querySelector<HTMLElement>('[aria-invalid="true"], .field-error')
+  if (!dialog || !target) return
+  let scroller = target.parentElement
+  while (scroller && scroller !== dialog && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
+  if (scroller && scroller !== dialog) {
+    const box = scroller.getBoundingClientRect()
+    const rect = target.getBoundingClientRect()
+    scroller.scrollBy({ top: rect.top - box.top - box.height / 3, behavior: 'smooth' })
+  }
+  const control = target.matches('input, select, textarea') ? target : target.closest('label, div')?.querySelector<HTMLElement>('input, select, textarea')
+  control?.focus({ preventScroll: true })
+}
+
 export function CrudPage(props: CrudProps) {
   const {
     collection, entity, title, description, icon, eyebrow, columns, fields, blank, scope, labelOf, filters, stats, validate, prepare,
@@ -180,7 +196,10 @@ export function CrudPage(props: CrudProps) {
     for (const [k, v] of Object.entries(validate?.(draft, db, isNew) ?? {})) if (v) found[k] = v
     if (Object.keys(found).length > 0) {
       setErrors(found)
-      toast.error('Please fix the highlighted fields.')
+      // Name the fields and bring the first one into view: the error may sit far above where the user is looking.
+      const names = Object.keys(found).map((k) => fields.find((f) => f.key === k)?.label || (k === '_address' ? 'Address' : k.replace(/^_/, '')))
+      toast.error(`Please fix: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}.`)
+      window.setTimeout(revealFirstError, 50)
       return
     }
     const record = prepare ? prepare(draft, db, isNew) : draft

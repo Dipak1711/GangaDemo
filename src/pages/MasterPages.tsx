@@ -16,7 +16,7 @@ import { byId, nameOf, stockMap, stockStatus, stockValue, taxRate } from '@/lib/
 import { formatCurrency, formatNumber, uid } from '@/lib/utils'
 import { ActiveBadge, dateCell, money, strong, sub } from '@/pages/common'
 import { dropdownOptions, sameLabel } from '@/lib/dropdowns'
-import { PartyDocuments } from '@/components/PartyDocuments'
+import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
 import { CascadingAddressFields, readAddress, validateAddress, writeAddress, type AddressKeyMap, type AddressPart } from '@/components/common/CascadingAddressFields'
 import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 
@@ -483,7 +483,7 @@ export function PartiesPage({ type }: { type: PartyType }) {
         { key: 'openingBalance', label: 'Opening balance (₹)', type: 'number', min: 0, section: 'Credit & opening' },
         { key: 'balanceType', label: 'Dr / Cr', type: 'select', options: [{ value: 'Dr', label: 'Debit (receivable)' }, { value: 'Cr', label: 'Credit (payable)' }] },
         { key: 'creditDays', label: 'Credit days', type: 'number', min: 0 },
-        { key: 'documents', label: 'Documents', section: 'Documents', render: (d, set) => <PartyDocuments value={d.documents} onChange={(next) => set('documents', next.map((doc) => ({ ...doc, type: doc.type.replace(/\s+/g, ' ').trimStart() })))} /> },
+        { key: 'documents', label: 'Documents', section: 'Documents', render: (d, set) => <DocumentManagerWithHistory value={d.documents} onChange={(next) => set('documents', next)} onPendingChange={(p) => set('_pendingDocument', p)} /> },
       ]}
       filters={[
         { key: 'state', label: 'State', options: (d) => [...new Set(d.parties.filter((p) => p.type === type).map((p) => p.state))].filter(Boolean).map((s) => ({ value: s, label: s })), test: (r, v) => r.state === v },
@@ -495,15 +495,15 @@ export function PartiesPage({ type }: { type: PartyType }) {
         { label: 'Active', value: 0, numericValue: rows.filter((r) => r.status === 'Active').length, icon: <MapPin className="h-5 w-5" />, tone: 'cyan' },
         { label: 'Cities covered', value: 0, numericValue: new Set(rows.map((r) => r.city)).size, icon: <MapPin className="h-5 w-5" />, tone: 'violet' },
       ]}
-      prepare={(d) => ({ ...d, ...writeAddress(Object.fromEntries(Object.entries(readAddress(d, PARTY_ADDRESS)).map(([k, v]) => [k, v.trim()])) as never, PARTY_ADDRESS), documents: ((d.documents ?? []) as Array<{ type: string; number?: string }>).map((doc) => ({ ...doc, type: doc.type.trim(), number: (doc.number ?? '').trim() })) })}
+      prepare={({ _pendingDocument: _ignored, ...d }) => ({ ...d, ...writeAddress(Object.fromEntries(Object.entries(readAddress(d, PARTY_ADDRESS)).map(([k, v]) => [k, v.trim()])) as never, PARTY_ADDRESS), documents: ((d.documents ?? []) as Array<{ type: string; number?: string }>).map((doc) => ({ ...doc, type: doc.type.trim(), number: (doc.number ?? '').trim() })) })}
       validate={(d, database) => {
         const e: Record<string, string> = {}
         if (Object.keys(validateAddress(readAddress(d, PARTY_ADDRESS), PARTY_ADDRESS_REQUIRED)).length) e._address = 'Check the highlighted address fields.'
+        if (d._pendingDocument) e.documents = 'A file is chosen but not added yet. Click “+ Add Document” (or “Save new version”), or clear the file, then save.'
         if (dup(database.parties as unknown as Row[], 'code', d.code, d.id)) e.code = 'This code is already used.'
         if (d.gstin && !/^[0-9A-Z]{15}$/i.test(String(d.gstin).trim())) e.gstin = 'GSTIN must be 15 letters/digits.'
         if (d.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(String(d.pan).trim())) e.pan = 'PAN looks like ABCDE1234F.'
         if (d.phone && String(d.phone).replace(/\D/g, '').length < 10) e.phone = 'Enter a valid phone number.'
-        if (((d.documents ?? []) as Array<{ type: string }>).some((doc) => !doc.type.trim())) e.documents = 'Type a name for every document marked “Other”.'
         return e
       }}
       modalSize="xl"

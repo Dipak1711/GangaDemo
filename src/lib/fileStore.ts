@@ -15,10 +15,19 @@ function open(): Promise<IDBDatabase> {
   if (opening) return opening
   opening = new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') return reject(new Error('This browser cannot store files.'))
+    // Never leave the caller waiting forever (e.g. another tab is mid-upgrade): fail with a clear message instead.
+    const timer = window.setTimeout(() => reject(new Error('File storage is busy. Close other Ganga ERP tabs and try again.')), 8000)
     const request = indexedDB.open(DB_NAME, 1)
     request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error ?? new Error('Could not open file storage.'))
+    request.onsuccess = () => {
+      window.clearTimeout(timer)
+      const db = request.result
+      // Let other tabs upgrade or clear storage; the next call simply reopens.
+      db.onversionchange = () => { db.close(); opening = null }
+      db.onclose = () => { opening = null }
+      resolve(db)
+    }
+    request.onerror = () => { window.clearTimeout(timer); reject(request.error ?? new Error('Could not open file storage.')) }
   })
   opening.catch(() => { opening = null })
   return opening

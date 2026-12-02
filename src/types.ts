@@ -188,16 +188,36 @@ export interface AccountGroup {
   description: string
 }
 export type PartyType = 'Customer' | 'Vendor' | 'Dealer'
+/** One earlier version of a managed document, kept when the document is updated. Never deleted by an update. */
+export interface DocumentVersion {
+  /** Key of the stored file (IndexedDB). */
+  id?: ID
+  number?: string
+  fileName: string
+  mime?: string
+  size?: number
+  /** When this version was originally uploaded. */
+  uploadedAt?: string
+  uploadedBy?: string
+  /** When a newer version took its place, and by whom. */
+  replacedAt: string
+  replacedBy?: string
+}
+
+/** A document slot (e.g. "PAN Card") holding its current file plus every earlier version. */
 export interface PartyDocument {
   /** Key of the stored file (IndexedDB). Missing on entries saved before files were kept. */
   id?: ID
   type: string
-  /** Certificate / card number, if any. */
+  /** Document number / code, e.g. GSTIN, PAN, agreement no. */
   number?: string
   fileName: string
   mime?: string
   size?: number
   uploadedAt?: string
+  uploadedBy?: string
+  /** Earlier versions, oldest first. */
+  history?: DocumentVersion[]
 }
 export interface Party {
   id: ID
