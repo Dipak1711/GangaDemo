@@ -27,11 +27,13 @@ const reports = () => import('@/pages/ReportPages')
 const ops = () => import('@/pages/OperationsPages')
 const admin = () => import('@/pages/AdminPages')
 const settings = () => import('@/pages/SettingsPages')
+const profile = () => import('@/pages/ProfilePage')
 
 const ROUTES: Array<[string, ComponentType]> = [
   ['/', L(() => import('@/pages/DashboardPage'), 'DashboardPage')],
 
-  ['/company/profile', L(settings, 'ProfilePage')],
+  ['/company/profile', L(profile, 'ProfilePage')],
+  ['/company/owners', L(profile, 'OwnerProfilePage')],
   ['/company/branches', L(masters, 'BranchesPage')],
   ['/company/departments', L(masters, 'DepartmentsPage')],
   ['/company/designations', L(masters, 'DesignationsPage')],

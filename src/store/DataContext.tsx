@@ -55,6 +55,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
     }
     dbRef.current.parties.forEach((p) => collect(p.documents))
+    collect(dbRef.current.company.documents)
+    collect(dbRef.current.company.registrations)
     dbRef.current.trash.forEach((t) => collect(t.record.documents))
     pruneFiles(keep).catch(() => { /* file storage unavailable; nothing to clean */ })
   }, [])

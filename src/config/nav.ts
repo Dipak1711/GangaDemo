@@ -5,7 +5,7 @@ import {
   Gauge, Handshake, Headset, KeyRound, Landmark, Layers, LayoutDashboard, LayoutGrid, ListChecks, MapPin, Network, Package, PackageCheck,
   Percent, PieChart, Printer, Receipt, Recycle, Repeat, Ruler, ScrollText, Settings2, ShieldCheck, ShoppingCart, Store, Tags, Truck,
   Undo2, UserCog, Users, Wallet, Warehouse, Wrench, ArrowLeftRight, Banknote, BellRing, Hash, Scale, UserRoundCheck, Building,
-  ReceiptText, ListOrdered, TrendingUp, TrendingDown, FolderTree, HandCoins, FileInput, Lock, Navigation, Scissors, BadgeIndianRupee,
+  ReceiptText, ListOrdered, UserRound, TrendingUp, TrendingDown, FolderTree, HandCoins, FileInput, Lock, Navigation, Scissors, BadgeIndianRupee,
 } from 'lucide-react'
 
 export type SectionId =
@@ -52,6 +52,7 @@ export const NAV_ITEMS: NavItem[] = [
   n('main', 'dashboard', '/', 'Dashboard', LayoutDashboard, 'Business health at a glance'),
 
   n('company', 'company', '/company/profile', 'My Profile', Building2, 'Company identity, GST and contact details'),
+  n('company', 'company', '/company/owners', 'Owner Profile', UserRound, 'Proprietor, partners or directors'),
   n('company', 'company', '/company/branches', 'Branches', Store, 'Offices, works and depots'),
   n('company', 'company', '/company/departments', 'Department', Network, 'Departments per branch'),
   n('company', 'company', '/company/designations', 'Designation', UserRoundCheck, 'Designations and responsible persons'),

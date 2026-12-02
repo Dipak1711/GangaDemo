@@ -34,6 +34,42 @@ export interface Company {
   youtube: string
   currency: string
   financialYearStart: string
+  /*
+   * Richer profile data. Optional so older saved profiles still load; they are
+   * filled from the single-value fields above (see lib/company.ts), and the
+   * single-value fields are kept in step on save for printing.
+   */
+  owners?: CompanyOwner[]
+  contacts?: CompanyContact[]
+  registrations?: RegistrationEntry[]
+  documents?: PartyDocument[]
+  socialLinks?: SocialLink[]
+}
+
+/** Proprietor, partner or director. */
+export interface CompanyOwner {
+  id: ID
+  /** OWN-01, OWN-02 … */
+  code: string
+  salutation: string
+  name: string
+  mobile: string
+  email: string
+}
+/** A department-wise contact point of the company. */
+export interface CompanyContact {
+  id: ID
+  department: string
+  /** Contact person or label, e.g. "Accounts desk". */
+  label: string
+  email: string
+  mobile: string
+  whatsapp: string
+}
+export interface SocialLink {
+  id: ID
+  platform: string
+  url: string
 }
 
 export interface Organization {
@@ -202,6 +238,13 @@ export interface DocumentVersion {
   /** When a newer version took its place, and by whom. */
   replacedAt: string
   replacedBy?: string
+}
+
+/** A registration (GST, PAN, MSME or a custom licence) with its number and versioned certificate. `type` is its title. */
+export interface RegistrationEntry extends PartyDocument {
+  /** 'gst' | 'pan' | 'msme' for the fixed rows, an id for custom ones. */
+  key: string
+  custom?: boolean
 }
 
 /** A document slot (e.g. "PAN Card") holding its current file plus every earlier version. */

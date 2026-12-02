@@ -1,7 +1,6 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Archive, Building2, Globe, MapPin, Phone, ShieldCheck, Database as DatabaseIcon, Download, KeyRound, RefreshCw, Recycle, RotateCcw, Save, Search, Settings2, ShieldAlert, Trash2, Upload } from 'lucide-react'
-import type { Company, DropdownKey } from '@/types'
+import { Archive, Database as DatabaseIcon, Download, RefreshCw, Recycle, RotateCcw, Save, Search, Settings2, ShieldAlert, Trash2, Upload } from 'lucide-react'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { useToast } from '@/store/ToastContext'
@@ -10,8 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/Modal'
-import { Field, Input, Select } from '@/components/ui/Form'
-import { FormSection } from '@/components/ui/FormSection'
+import { Field, Input } from '@/components/ui/Form'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
 import { CrudPage } from '@/components/Crud'
@@ -19,120 +17,6 @@ import { NAV_ITEMS, SECTIONS } from '@/config/nav'
 import { DOC_META } from '@/lib/docConfig'
 import { formatDateTime, formatNumber } from '@/lib/utils'
 import { strong } from '@/pages/common'
-import { dropdownOptions } from '@/lib/dropdowns'
-import { CascadingAddressFields, readAddress, validateAddress, writeAddress, type AddressErrors, type AddressKeyMap, type AddressPart, type AddressValue } from '@/components/common/CascadingAddressFields'
-
-/* ------------------------------------------------------------------ */
-/* Company profile                                                     */
-/* ------------------------------------------------------------------ */
-
-const PROFILE_FIELDS: Array<{ key: keyof Company; label: string; required?: boolean; type?: string; full?: boolean; section?: string; list?: DropdownKey }> = [
-  { key: 'name', label: 'Company name', required: true, section: 'Identity', full: true }, { key: 'companyType', label: 'Company type', list: 'companyTypes' }, { key: 'brand', label: 'Brand name' }, { key: 'tagline', label: 'Tag line' },
-  { key: 'ownerSalutation', label: 'Salutation', list: 'salutations' }, { key: 'owner', label: 'Owner name', required: true },
-  { key: 'gstin', label: 'GST number', section: 'Registration' }, { key: 'pan', label: 'PAN number' }, { key: 'msme', label: 'MSME / Udyam certificate' },
-  { key: 'email', label: 'Email', type: 'email', section: 'Contact' }, { key: 'mobile', label: 'Mobile', required: true, type: 'tel' }, { key: 'whatsapp', label: 'WhatsApp number', type: 'tel' }, { key: 'website', label: 'Website' },
-  { key: 'facebook', label: 'Facebook', section: 'Social' }, { key: 'instagram', label: 'Instagram' }, { key: 'linkedin', label: 'LinkedIn' }, { key: 'youtube', label: 'YouTube' },
-]
-
-const profileGroups: Array<{ title: string; description: string; icon: ReactNode; cols: 2 | 3 | 4; fields: typeof PROFILE_FIELDS }> = [
-  { title: 'Identity', description: 'Name and ownership of the business', icon: <Building2 className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['name', 'companyType', 'brand', 'tagline', 'ownerSalutation', 'owner'].includes(f.key)).map((f) => ({ ...f, full: f.key === 'name' })) },
-  { title: 'Registration', description: 'Tax and statutory numbers printed on invoices', icon: <ShieldCheck className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['gstin', 'pan', 'msme'].includes(f.key)) },
-  { title: 'Contact', description: 'How customers and vendors reach you', icon: <Phone className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['email', 'mobile', 'whatsapp', 'website'].includes(f.key)) },
-  // Fields come from the shared address block (see ProfilePage).
-  { title: 'Address', description: 'Registered office address', icon: <MapPin className="h-3.5 w-3.5" />, cols: 2, fields: [] },
-  { title: 'Social', description: 'Optional online presence', icon: <Globe className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['facebook', 'instagram', 'linkedin', 'youtube'].includes(f.key)) },
-]
-
-/** Where each address part lives on the company record. */
-const COMPANY_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', district: 'district', taluka: 'taluka', city: 'city', pincode: 'pin', line1: 'address1', line2: 'address2' }
-const COMPANY_ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city']
-
-export function ProfilePage() {
-  const { db, mutate } = useData()
-  const { user } = useAuth()
-  const toast = useToast()
-  const { canEdit } = useAccess()
-  const [form, setForm] = useState<Company>(db.company)
-  const [errors, setErrors] = useState<Partial<Record<keyof Company, string>>>({})
-  const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
-  const [pwError, setPwError] = useState('')
-  const [addressErrors, setAddressErrors] = useState<AddressErrors>({})
-  const address = readAddress(form as unknown as Record<string, unknown>, COMPANY_ADDRESS)
-  const setAddress = (next: AddressValue) => {
-    setForm((f) => ({ ...f, ...writeAddress(next, COMPANY_ADDRESS) }))
-    // Clear the message on any part that changed.
-    setAddressErrors((e) => Object.fromEntries(Object.entries(e).filter(([part]) => next[part as AddressPart] === address[part as AddressPart])))
-  }
-  const dirty = JSON.stringify(form) !== JSON.stringify(db.company)
-
-  const set = (key: keyof Company, value: string) => {
-    setForm((f) => ({ ...f, [key]: value }))
-    setErrors((e) => ({ ...e, [key]: undefined }))
-  }
-  const save = () => {
-    const found: Partial<Record<keyof Company, string>> = {}
-    PROFILE_FIELDS.forEach((f) => { if (f.required && !String(form[f.key]).trim()) found[f.key] = `${f.label} is required.` })
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) found.email = 'Enter a valid email address.'
-    if (form.gstin && !/^[0-9A-Z]{15}$/i.test(form.gstin.trim())) found.gstin = 'GSTIN must be 15 letters/digits.'
-    if (form.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(form.pan.trim())) found.pan = 'PAN looks like ABCDE1234F.'
-    const addrFound = validateAddress(address, COMPANY_ADDRESS_REQUIRED)
-    if (Object.keys(found).length || Object.keys(addrFound).length) { setErrors(found); setAddressErrors(addrFound); return toast.error('Please fix the highlighted fields.') }
-    // Saved with surrounding spaces trimmed; line breaks inside the address lines are kept.
-    const clean = writeAddress(Object.fromEntries(Object.entries(address).map(([k, v]) => [k, v.trim()])) as unknown as AddressValue, COMPANY_ADDRESS)
-    mutate((d) => { d.company = { ...form, ...clean } }, { action: 'Updated', entity: 'company', detail: 'Company profile saved' })
-    setForm((f) => ({ ...f, ...clean }))
-    toast.success('Company profile saved.')
-  }
-  const changePassword = () => {
-    if (!user) return
-    if (pw.current !== user.password) return setPwError('Current password is incorrect.')
-    if (pw.next.length < 6) return setPwError('New password must be at least 6 characters.')
-    if (pw.next !== pw.confirm) return setPwError('The new passwords do not match.')
-    mutate((d) => { const u = d.users.find((x) => x.id === user.id); if (u) u.password = pw.next }, { action: 'Updated', entity: 'users', detail: `${user.username} changed password` })
-    setPw({ current: '', next: '', confirm: '' })
-    setPwError('')
-    toast.success('Password changed.')
-  }
-
-  return (
-    <>
-      <PageHeader title="My Profile" eyebrow="Company Profile" icon={<Building2 className="h-5 w-5" />} description="Your company's identity. These details print on every invoice, quotation and report."
-        actions={canEdit ? <><Button variant="outline" disabled={!dirty} onClick={() => { setForm(db.company); setErrors({}); setAddressErrors({}) }}>Discard</Button><Button icon={<Save className="h-4 w-4" />} disabled={!dirty} onClick={save}>Save changes</Button></> : undefined} />
-      <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-5 border-0 p-0">
-        {profileGroups.map((g) => (
-          <FormSection key={g.title} title={g.title} description={g.description} icon={g.icon} cols={g.cols} className="shadow-card">
-            {g.title === 'Address' ? (
-              <CascadingAddressFields className="sm:col-span-2" value={address} onChange={setAddress} errors={addressErrors} required={COMPANY_ADDRESS_REQUIRED} disabled={!canEdit} />
-            ) : null}
-            {g.fields.map((f) => (
-              <div key={f.key} className={f.full ? g.cols === 4 ? 'lg:col-span-2' : 'sm:col-span-2 lg:col-span-3' : ''}>
-                <Field label={f.label} required={f.required} error={errors[f.key]}>
-                  {f.list ? (
-                    <Select value={String(form[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} invalid={Boolean(errors[f.key])}>
-                      <option value="">— None —</option>
-                      {dropdownOptions(db, f.list, form[f.key]).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                    </Select>
-                  ) : (
-                    <Input type={f.type ?? 'text'} value={String(form[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} invalid={Boolean(errors[f.key])} />
-                  )}
-                </Field>
-              </div>
-            ))}
-          </FormSection>
-        ))}
-      </fieldset>
-      <Card>
-        <CardHeader title="Change password" subtitle={`Signed in as ${user?.username}`} icon={<KeyRound className="h-4 w-4" />} accent="gold" />
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Field label="Current password"><Input type="password" value={pw.current} onChange={(e) => { setPw({ ...pw, current: e.target.value }); setPwError('') }} autoComplete="current-password" /></Field>
-          <Field label="New password" hint="At least 6 characters"><Input type="password" value={pw.next} onChange={(e) => { setPw({ ...pw, next: e.target.value }); setPwError('') }} autoComplete="new-password" /></Field>
-          <Field label="Confirm new password" error={pwError}><Input type="password" value={pw.confirm} onChange={(e) => { setPw({ ...pw, confirm: e.target.value }); setPwError('') }} autoComplete="new-password" invalid={Boolean(pwError)} /></Field>
-        </div>
-        <div className="mt-4 flex justify-end"><Button variant="outline" onClick={changePassword} disabled={!pw.current || !pw.next}>Update password</Button></div>
-      </Card>
-    </>
-  )
-}
 
 /* ------------------------------------------------------------------ */
 /* ERP configuration                                                   */
