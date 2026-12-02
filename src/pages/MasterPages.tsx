@@ -17,6 +17,8 @@ import { formatCurrency, formatNumber, uid } from '@/lib/utils'
 import { ActiveBadge, dateCell, money, strong, sub } from '@/pages/common'
 import { dropdownOptions, sameLabel } from '@/lib/dropdowns'
 import { PartyDocuments } from '@/components/PartyDocuments'
+import { CascadingAddressFields, readAddress, validateAddress, writeAddress, type AddressKeyMap, type AddressPart } from '@/components/common/CascadingAddressFields'
+import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 
 const status = (key = 'status'): FieldDef => ({ key, label: 'Status', type: 'select', required: true, options: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }] })
 const dup = (rows: Row[], key: string, value: string, id: string) => rows.some((r) => r.id !== id && String(r[key]).trim().toLowerCase() === value.trim().toLowerCase())
@@ -31,7 +33,7 @@ export function BranchesPage() {
     <CrudPage
       collection="branches" entity="Branch" title="Branches" icon={<Store className="h-5 w-5" />} eyebrow="Company Profile"
       description="Offices, works and depots of the company."
-      blank={(db) => ({ id: uid('br'), code: `BR${String(db.branches.length + 1).padStart(2, '0')}`, name: '', contact: '', address: '', status: 'Open' })}
+      blank={(db) => ({ id: uid('br'), code: nextCode(db.branches.map((b) => b.code), CODE_FORMATS.branch), name: '', contact: '', address: '', status: 'Open' })}
       columns={[
         { key: 'code', label: 'ID', render: (r) => <span className="font-mono text-xs font-semibold">{r.code}</span> },
         { key: 'name', label: 'Name', render: (r) => strong(r.name) },
@@ -40,7 +42,7 @@ export function BranchesPage() {
         { key: 'status', label: 'Status', render: (r) => <ActiveBadge status={r.status} />, text: (r) => r.status },
       ]}
       fields={[
-        { key: 'code', label: 'Branch ID', required: true }, { key: 'name', label: 'Branch name', required: true },
+        { key: 'code', label: 'Branch ID', required: true, hint: 'Auto-generated; change only if needed' }, { key: 'name', label: 'Branch name', required: true },
         { key: 'contact', label: 'Contact number', type: 'tel' }, { key: 'status', label: 'Status', type: 'select', required: true, options: statusOpts },
         { key: 'address', label: 'Address', type: 'textarea' },
       ]}
@@ -426,6 +428,11 @@ const PARTY_CATEGORIES: Record<PartyType, string[]> = {
   Vendor: ['Manufacturer', 'Distributor', 'Retailer', 'Wholesaler', 'Service Provider'],
   Dealer: ['Dealer'],
 }
+const PARTY_CODE = { Customer: CODE_FORMATS.customer, Vendor: CODE_FORMATS.vendor, Dealer: CODE_FORMATS.dealer }
+/** Where each address part lives on a party record. */
+const PARTY_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', district: 'district', taluka: 'taluka', city: 'city', pincode: 'pin', line1: 'address', line2: 'address2' }
+const PARTY_ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city']
+
 export function PartiesPage({ type }: { type: PartyType }) {
   const scope = useMemo(() => (r: Row) => r.type === type, [type])
   const plural = type === 'Customer' ? 'Customers' : type === 'Vendor' ? 'Vendors' : 'Dealers'
@@ -436,8 +443,8 @@ export function PartiesPage({ type }: { type: PartyType }) {
     <CrudPage
       collection="parties" entity={type} title={plural} scope={scope} icon={type === 'Vendor' ? <Handshake className="h-5 w-5" /> : <Users className="h-5 w-5" />} eyebrow={eyebrow} description={desc}
       blank={(d) => ({
-        id: uid('pt'), code: `${type[0]}${String(d.parties.filter((p) => p.type === type).length + 1).padStart(3, '0')}`, type, name: '', printName: '', accountGroupId: groupFor, category: PARTY_CATEGORIES[type][0],
-        contactPerson: '', phone: '', phone2: '', email: '', fax: '', gstin: '', pan: '', aadhar: '', tin: '', iec: '', msme: '', msmeType: '', country: 'India', state: 'Gujarat', district: '', city: '', address: '', pin: '',
+        id: uid('pt'), code: nextCode(d.parties.filter((p) => p.type === type).map((p) => p.code), PARTY_CODE[type]), type, name: '', printName: '', accountGroupId: groupFor, category: PARTY_CATEGORIES[type][0],
+        contactPerson: '', phone: '', phone2: '', email: '', fax: '', gstin: '', pan: '', aadhar: '', tin: '', iec: '', msme: '', msmeType: '', country: 'India', state: 'Gujarat', district: '', taluka: '', city: '', address: '', address2: '', pin: '',
         bankName: '', accountNo: '', ifsc: '', openingBalance: 0, balanceType: type === 'Vendor' ? 'Cr' : 'Dr', creditDays: 30, status: 'Active', documents: [],
       })}
       columns={[
@@ -450,15 +457,28 @@ export function PartiesPage({ type }: { type: PartyType }) {
         { key: 'status', label: 'Status', render: (r) => <ActiveBadge status={r.status} />, text: (r) => r.status },
       ]}
       fields={[
-        { key: 'name', label: `${type} name`, required: true, section: 'Identity', full: true }, { key: 'code', label: 'Code', required: true }, { key: 'printName', label: 'Print name' },
+        { key: 'name', label: `${type} name`, required: true, section: 'Identity', full: true }, { key: 'code', label: 'Code', required: true, hint: 'Auto-generated; change only if needed' }, { key: 'printName', label: 'Print name' },
         { key: 'accountGroupId', label: 'Account group', type: 'select', options: (d) => opts(d.accountGroups) },
         { key: 'category', label: type === 'Vendor' ? 'Vendor type' : 'Category', type: 'select', required: true, options: PARTY_CATEGORIES[type].map((c) => ({ value: c, label: c })) },
         { key: 'contactPerson', label: 'Contact person' }, status(),
         { key: 'phone', label: 'Phone', type: 'tel', required: true, section: 'Contact' }, { key: 'phone2', label: 'Alternate phone', type: 'tel' }, { key: 'email', label: 'Email', type: 'email' }, { key: 'fax', label: 'Fax' },
         { key: 'gstin', label: 'GST number', section: 'Tax & registration', hint: '15 characters, if registered' }, { key: 'pan', label: 'PAN' }, { key: 'aadhar', label: 'Aadhar number' },
         { key: 'tin', label: 'TIN' }, { key: 'iec', label: 'IEC' }, { key: 'msme', label: 'MSME number' }, { key: 'msmeType', label: 'MSME type', type: 'select', options: ['Micro', 'Small', 'Medium'].map((m) => ({ value: m, label: m })) },
-        { key: 'country', label: 'Country', section: 'Address' }, { key: 'state', label: 'State', type: 'select', options: ['Gujarat', 'Maharashtra', 'Rajasthan', 'Madhya Pradesh', 'Karnataka', 'Tamil Nadu', 'Punjab', 'Haryana'].map((s) => ({ value: s, label: s })) },
-        { key: 'district', label: 'District' }, { key: 'city', label: 'City / village', required: true }, { key: 'pin', label: 'PIN code' }, { key: 'address', label: 'Address', type: 'textarea' },
+        {
+          key: '_address', label: '', section: 'Address', full: true,
+          render: (d, set, error) => {
+            const value = readAddress(d, PARTY_ADDRESS)
+            return (
+              <CascadingAddressFields
+                value={value}
+                onChange={(next) => Object.entries(writeAddress(next, PARTY_ADDRESS)).forEach(([k, v]) => { if ((d[k] ?? '') !== v) set(k, v) })}
+                // Per-field messages appear once a save attempt has flagged the address, and update as it's fixed.
+                errors={error ? validateAddress(value, PARTY_ADDRESS_REQUIRED) : undefined}
+                required={PARTY_ADDRESS_REQUIRED}
+              />
+            )
+          },
+        },
         { key: 'bankName', label: 'Beneficiary bank', section: 'Bank details' }, { key: 'accountNo', label: 'Account number' }, { key: 'ifsc', label: 'IFSC code' },
         { key: 'openingBalance', label: 'Opening balance (₹)', type: 'number', min: 0, section: 'Credit & opening' },
         { key: 'balanceType', label: 'Dr / Cr', type: 'select', options: [{ value: 'Dr', label: 'Debit (receivable)' }, { value: 'Cr', label: 'Credit (payable)' }] },
@@ -475,9 +495,10 @@ export function PartiesPage({ type }: { type: PartyType }) {
         { label: 'Active', value: 0, numericValue: rows.filter((r) => r.status === 'Active').length, icon: <MapPin className="h-5 w-5" />, tone: 'cyan' },
         { label: 'Cities covered', value: 0, numericValue: new Set(rows.map((r) => r.city)).size, icon: <MapPin className="h-5 w-5" />, tone: 'violet' },
       ]}
-      prepare={(d) => ({ ...d, documents: ((d.documents ?? []) as Array<{ type: string; number?: string }>).map((doc) => ({ ...doc, type: doc.type.trim(), number: (doc.number ?? '').trim() })) })}
+      prepare={(d) => ({ ...d, ...writeAddress(Object.fromEntries(Object.entries(readAddress(d, PARTY_ADDRESS)).map(([k, v]) => [k, v.trim()])) as never, PARTY_ADDRESS), documents: ((d.documents ?? []) as Array<{ type: string; number?: string }>).map((doc) => ({ ...doc, type: doc.type.trim(), number: (doc.number ?? '').trim() })) })}
       validate={(d, database) => {
         const e: Record<string, string> = {}
+        if (Object.keys(validateAddress(readAddress(d, PARTY_ADDRESS), PARTY_ADDRESS_REQUIRED)).length) e._address = 'Check the highlighted address fields.'
         if (dup(database.parties as unknown as Row[], 'code', d.code, d.id)) e.code = 'This code is already used.'
         if (d.gstin && !/^[0-9A-Z]{15}$/i.test(String(d.gstin).trim())) e.gstin = 'GSTIN must be 15 letters/digits.'
         if (d.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(String(d.pan).trim())) e.pan = 'PAN looks like ABCDE1234F.'

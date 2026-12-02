@@ -18,6 +18,7 @@ import { CrudPage, opts, type Row } from '@/components/Crud'
 import { byId, nameOf, pendingAlerts } from '@/lib/calc'
 import { addDaysISO, daysBetween, downloadCSV, formatCurrency, formatDate, formatMoney, round2, todayISO, uid } from '@/lib/utils'
 import { ActiveBadge, money, strong, sub } from '@/pages/common'
+import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 
 /* ------------------------------------------------------------------ */
 /* CRM                                                                 */
@@ -145,7 +146,7 @@ export function EmployeesPage() {
   return (
     <CrudPage
       collection="employees" entity="Employee" title="Employees" icon={<Users className="h-5 w-5" />} eyebrow="HR / Payroll" description="Employee master with branch, department, designation and monthly salary."
-      blank={(db) => ({ id: uid('em'), code: `E${String(db.employees.length + 1).padStart(3, '0')}`, name: '', branchId: db.branches[0]?.id ?? '', departmentId: '', designationId: '', phone: '', email: '', joinDate: todayISO(), salary: 0, status: 'Active' })}
+      blank={(db) => ({ id: uid('em'), code: nextCode(db.employees.map((e) => e.code), CODE_FORMATS.employee), name: '', branchId: db.branches[0]?.id ?? '', departmentId: '', designationId: '', phone: '', email: '', joinDate: todayISO(), salary: 0, status: 'Active' })}
       columns={[
         { key: 'code', label: 'Code', render: (r) => <span className="font-mono text-xs font-semibold">{r.code}</span> },
         { key: 'name', label: 'Employee', render: (r, db) => <>{strong(r.name)}{sub(`${nameOf(db.designations, r.designationId, '—')} · ${nameOf(db.departments, r.departmentId, '—')}`)}</>, text: (r) => r.name },

@@ -222,8 +222,11 @@ export interface Party {
   country: string
   state: string
   district: string
+  taluka?: string
   city: string
   address: string
+  /** Second address line. */
+  address2?: string
   pin: string
   bankName: string
   accountNo: string

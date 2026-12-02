@@ -20,6 +20,7 @@ import { DOC_META } from '@/lib/docConfig'
 import { formatDateTime, formatNumber } from '@/lib/utils'
 import { strong } from '@/pages/common'
 import { dropdownOptions } from '@/lib/dropdowns'
+import { CascadingAddressFields, readAddress, validateAddress, writeAddress, type AddressErrors, type AddressKeyMap, type AddressPart, type AddressValue } from '@/components/common/CascadingAddressFields'
 
 /* ------------------------------------------------------------------ */
 /* Company profile                                                     */
@@ -30,8 +31,6 @@ const PROFILE_FIELDS: Array<{ key: keyof Company; label: string; required?: bool
   { key: 'ownerSalutation', label: 'Salutation', list: 'salutations' }, { key: 'owner', label: 'Owner name', required: true },
   { key: 'gstin', label: 'GST number', section: 'Registration' }, { key: 'pan', label: 'PAN number' }, { key: 'msme', label: 'MSME / Udyam certificate' },
   { key: 'email', label: 'Email', type: 'email', section: 'Contact' }, { key: 'mobile', label: 'Mobile', required: true, type: 'tel' }, { key: 'whatsapp', label: 'WhatsApp number', type: 'tel' }, { key: 'website', label: 'Website' },
-  { key: 'address1', label: 'Address line 1', section: 'Address', full: true }, { key: 'address2', label: 'Address line 2', full: true }, { key: 'city', label: 'City / village', required: true }, { key: 'taluka', label: 'Taluka' },
-  { key: 'district', label: 'District' }, { key: 'state', label: 'State', required: true }, { key: 'country', label: 'Country' }, { key: 'pin', label: 'PIN code' },
   { key: 'facebook', label: 'Facebook', section: 'Social' }, { key: 'instagram', label: 'Instagram' }, { key: 'linkedin', label: 'LinkedIn' }, { key: 'youtube', label: 'YouTube' },
 ]
 
@@ -39,9 +38,14 @@ const profileGroups: Array<{ title: string; description: string; icon: ReactNode
   { title: 'Identity', description: 'Name and ownership of the business', icon: <Building2 className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['name', 'companyType', 'brand', 'tagline', 'ownerSalutation', 'owner'].includes(f.key)).map((f) => ({ ...f, full: f.key === 'name' })) },
   { title: 'Registration', description: 'Tax and statutory numbers printed on invoices', icon: <ShieldCheck className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['gstin', 'pan', 'msme'].includes(f.key)) },
   { title: 'Contact', description: 'How customers and vendors reach you', icon: <Phone className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['email', 'mobile', 'whatsapp', 'website'].includes(f.key)) },
-  { title: 'Address', description: 'Registered office address', icon: <MapPin className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['address1', 'address2', 'city', 'taluka', 'district', 'state', 'country', 'pin'].includes(f.key)).map((f) => ({ ...f, full: f.key === 'address1' || f.key === 'address2' })) },
+  // Fields come from the shared address block (see ProfilePage).
+  { title: 'Address', description: 'Registered office address', icon: <MapPin className="h-3.5 w-3.5" />, cols: 2, fields: [] },
   { title: 'Social', description: 'Optional online presence', icon: <Globe className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['facebook', 'instagram', 'linkedin', 'youtube'].includes(f.key)) },
 ]
+
+/** Where each address part lives on the company record. */
+const COMPANY_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', district: 'district', taluka: 'taluka', city: 'city', pincode: 'pin', line1: 'address1', line2: 'address2' }
+const COMPANY_ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city']
 
 export function ProfilePage() {
   const { db, mutate } = useData()
@@ -52,6 +56,13 @@ export function ProfilePage() {
   const [errors, setErrors] = useState<Partial<Record<keyof Company, string>>>({})
   const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
   const [pwError, setPwError] = useState('')
+  const [addressErrors, setAddressErrors] = useState<AddressErrors>({})
+  const address = readAddress(form as unknown as Record<string, unknown>, COMPANY_ADDRESS)
+  const setAddress = (next: AddressValue) => {
+    setForm((f) => ({ ...f, ...writeAddress(next, COMPANY_ADDRESS) }))
+    // Clear the message on any part that changed.
+    setAddressErrors((e) => Object.fromEntries(Object.entries(e).filter(([part]) => next[part as AddressPart] === address[part as AddressPart])))
+  }
   const dirty = JSON.stringify(form) !== JSON.stringify(db.company)
 
   const set = (key: keyof Company, value: string) => {
@@ -64,9 +75,12 @@ export function ProfilePage() {
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) found.email = 'Enter a valid email address.'
     if (form.gstin && !/^[0-9A-Z]{15}$/i.test(form.gstin.trim())) found.gstin = 'GSTIN must be 15 letters/digits.'
     if (form.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(form.pan.trim())) found.pan = 'PAN looks like ABCDE1234F.'
-    if (form.pin && !/^\d{6}$/.test(form.pin.trim())) found.pin = 'PIN code is 6 digits.'
-    if (Object.keys(found).length) { setErrors(found); return toast.error('Please fix the highlighted fields.') }
-    mutate((d) => { d.company = { ...form } }, { action: 'Updated', entity: 'company', detail: 'Company profile saved' })
+    const addrFound = validateAddress(address, COMPANY_ADDRESS_REQUIRED)
+    if (Object.keys(found).length || Object.keys(addrFound).length) { setErrors(found); setAddressErrors(addrFound); return toast.error('Please fix the highlighted fields.') }
+    // Saved with surrounding spaces trimmed; line breaks inside the address lines are kept.
+    const clean = writeAddress(Object.fromEntries(Object.entries(address).map(([k, v]) => [k, v.trim()])) as unknown as AddressValue, COMPANY_ADDRESS)
+    mutate((d) => { d.company = { ...form, ...clean } }, { action: 'Updated', entity: 'company', detail: 'Company profile saved' })
+    setForm((f) => ({ ...f, ...clean }))
     toast.success('Company profile saved.')
   }
   const changePassword = () => {
@@ -83,10 +97,13 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title="My Profile" eyebrow="Company Profile" icon={<Building2 className="h-5 w-5" />} description="Your company's identity. These details print on every invoice, quotation and report."
-        actions={canEdit ? <><Button variant="outline" disabled={!dirty} onClick={() => { setForm(db.company); setErrors({}) }}>Discard</Button><Button icon={<Save className="h-4 w-4" />} disabled={!dirty} onClick={save}>Save changes</Button></> : undefined} />
+        actions={canEdit ? <><Button variant="outline" disabled={!dirty} onClick={() => { setForm(db.company); setErrors({}); setAddressErrors({}) }}>Discard</Button><Button icon={<Save className="h-4 w-4" />} disabled={!dirty} onClick={save}>Save changes</Button></> : undefined} />
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-5 border-0 p-0">
         {profileGroups.map((g) => (
           <FormSection key={g.title} title={g.title} description={g.description} icon={g.icon} cols={g.cols} className="shadow-card">
+            {g.title === 'Address' ? (
+              <CascadingAddressFields className="sm:col-span-2" value={address} onChange={setAddress} errors={addressErrors} required={COMPANY_ADDRESS_REQUIRED} disabled={!canEdit} />
+            ) : null}
             {g.fields.map((f) => (
               <div key={f.key} className={f.full ? g.cols === 4 ? 'lg:col-span-2' : 'sm:col-span-2 lg:col-span-3' : ''}>
                 <Field label={f.label} required={f.required} error={errors[f.key]}>
