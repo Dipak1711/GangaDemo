@@ -80,7 +80,7 @@ export function LoginPage() {
 
           <div className="mt-6 rounded-xl bg-silver-50 p-3.5 text-xs leading-relaxed text-silver-700 ring-1 ring-silver-200">
             <p className="font-bold text-navy-800">Demo accounts</p>
-            <p className="mt-1">admin / admin123 · manager / manager123 · accounts / accounts123 · store / store123</p>
+            <p className="mt-1">admin / admin123 · manager / manager123 · accounts / accounts123 · store / store123 · director / director123</p>
           </div>
         </form>
       </section>

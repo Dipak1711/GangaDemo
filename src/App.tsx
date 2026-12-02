@@ -109,6 +109,7 @@ const ROUTES: Array<[string, ComponentType]> = [
   ['/admin/organizations', L(admin, 'OrganizationsPage')],
   ['/admin/users', L(admin, 'UsersPage')],
   ['/admin/roles', L(admin, 'RolesPage')],
+  ['/admin/dropdowns', L(() => import('@/pages/DropdownListsPage'), 'DropdownListsPage')],
   ['/admin/activity', L(admin, 'ActivityPage')],
   ['/admin/switch', L(admin, 'SwitchProfilePage')],
 

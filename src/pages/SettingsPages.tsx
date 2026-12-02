@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Archive, Building2, Globe, MapPin, Phone, ShieldCheck, Database as DatabaseIcon, Download, KeyRound, RefreshCw, Recycle, RotateCcw, Save, Search, Settings2, ShieldAlert, Trash2, Upload } from 'lucide-react'
-import type { Company } from '@/types'
+import type { Company, DropdownKey } from '@/types'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { useToast } from '@/store/ToastContext'
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/Modal'
-import { Field, Input } from '@/components/ui/Form'
+import { Field, Input, Select } from '@/components/ui/Form'
 import { FormSection } from '@/components/ui/FormSection'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
@@ -19,13 +19,15 @@ import { NAV_ITEMS, SECTIONS } from '@/config/nav'
 import { DOC_META } from '@/lib/docConfig'
 import { formatDateTime, formatNumber } from '@/lib/utils'
 import { strong } from '@/pages/common'
+import { dropdownOptions } from '@/lib/dropdowns'
 
 /* ------------------------------------------------------------------ */
 /* Company profile                                                     */
 /* ------------------------------------------------------------------ */
 
-const PROFILE_FIELDS: Array<{ key: keyof Company; label: string; required?: boolean; type?: string; full?: boolean; section?: string }> = [
-  { key: 'name', label: 'Company name', required: true, section: 'Identity', full: true }, { key: 'brand', label: 'Brand name' }, { key: 'tagline', label: 'Tag line' }, { key: 'owner', label: 'Owner name', required: true },
+const PROFILE_FIELDS: Array<{ key: keyof Company; label: string; required?: boolean; type?: string; full?: boolean; section?: string; list?: DropdownKey }> = [
+  { key: 'name', label: 'Company name', required: true, section: 'Identity', full: true }, { key: 'companyType', label: 'Company type', list: 'companyTypes' }, { key: 'brand', label: 'Brand name' }, { key: 'tagline', label: 'Tag line' },
+  { key: 'ownerSalutation', label: 'Salutation', list: 'salutations' }, { key: 'owner', label: 'Owner name', required: true },
   { key: 'gstin', label: 'GST number', section: 'Registration' }, { key: 'pan', label: 'PAN number' }, { key: 'msme', label: 'MSME / Udyam certificate' },
   { key: 'email', label: 'Email', type: 'email', section: 'Contact' }, { key: 'mobile', label: 'Mobile', required: true, type: 'tel' }, { key: 'whatsapp', label: 'WhatsApp number', type: 'tel' }, { key: 'website', label: 'Website' },
   { key: 'address1', label: 'Address line 1', section: 'Address', full: true }, { key: 'address2', label: 'Address line 2', full: true }, { key: 'city', label: 'City / village', required: true }, { key: 'taluka', label: 'Taluka' },
@@ -34,7 +36,7 @@ const PROFILE_FIELDS: Array<{ key: keyof Company; label: string; required?: bool
 ]
 
 const profileGroups: Array<{ title: string; description: string; icon: ReactNode; cols: 2 | 3 | 4; fields: typeof PROFILE_FIELDS }> = [
-  { title: 'Identity', description: 'Name and ownership of the business', icon: <Building2 className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['name', 'brand', 'tagline', 'owner'].includes(f.key)).map((f) => ({ ...f, full: f.key === 'name' })) },
+  { title: 'Identity', description: 'Name and ownership of the business', icon: <Building2 className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['name', 'companyType', 'brand', 'tagline', 'ownerSalutation', 'owner'].includes(f.key)).map((f) => ({ ...f, full: f.key === 'name' })) },
   { title: 'Registration', description: 'Tax and statutory numbers printed on invoices', icon: <ShieldCheck className="h-3.5 w-3.5" />, cols: 3, fields: PROFILE_FIELDS.filter((f) => ['gstin', 'pan', 'msme'].includes(f.key)) },
   { title: 'Contact', description: 'How customers and vendors reach you', icon: <Phone className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['email', 'mobile', 'whatsapp', 'website'].includes(f.key)) },
   { title: 'Address', description: 'Registered office address', icon: <MapPin className="h-3.5 w-3.5" />, cols: 4, fields: PROFILE_FIELDS.filter((f) => ['address1', 'address2', 'city', 'taluka', 'district', 'state', 'country', 'pin'].includes(f.key)).map((f) => ({ ...f, full: f.key === 'address1' || f.key === 'address2' })) },
@@ -88,7 +90,14 @@ export function ProfilePage() {
             {g.fields.map((f) => (
               <div key={f.key} className={f.full ? g.cols === 4 ? 'lg:col-span-2' : 'sm:col-span-2 lg:col-span-3' : ''}>
                 <Field label={f.label} required={f.required} error={errors[f.key]}>
-                  <Input type={f.type ?? 'text'} value={String(form[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} invalid={Boolean(errors[f.key])} />
+                  {f.list ? (
+                    <Select value={String(form[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} invalid={Boolean(errors[f.key])}>
+                      <option value="">— None —</option>
+                      {dropdownOptions(db, f.list, form[f.key]).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </Select>
+                  ) : (
+                    <Input type={f.type ?? 'text'} value={String(form[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} invalid={Boolean(errors[f.key])} />
+                  )}
                 </Field>
               </div>
             ))}

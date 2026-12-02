@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ActivityEntry, CollectionKey, Database } from '@/types'
 import { cloneDatabase, loadDatabase, resetDatabase, saveDatabase, eraseTransactions } from '@/lib/storage'
 import { uid } from '@/lib/utils'
+import { pruneFiles } from '@/lib/fileStore'
 
 type Row = { id: string }
 export interface Audit {
@@ -40,6 +41,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     saveDatabase(db)
   }, [db])
+
+  // Once per visit, drop stored files no record (or recycle-bin entry) points at any more.
+  useEffect(() => {
+    const keep = new Set<string>()
+    const collect = (docs: unknown) => {
+      if (Array.isArray(docs)) docs.forEach((d) => { if (d && typeof d === 'object' && typeof (d as { id?: unknown }).id === 'string') keep.add((d as { id: string }).id) })
+    }
+    dbRef.current.parties.forEach((p) => collect(p.documents))
+    dbRef.current.trash.forEach((t) => collect(t.record.documents))
+    pruneFiles(keep).catch(() => { /* file storage unavailable; nothing to clean */ })
+  }, [])
 
   const pushAudit = (draft: Database, audit: Audit) => {
     draft.activity.unshift({ id: uid('act'), at: new Date().toISOString(), user: actorRef.current, ...audit })

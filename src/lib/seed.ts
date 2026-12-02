@@ -6,6 +6,7 @@ import type {
 import { DOC_KINDS, DOC_META } from '@/lib/docConfig'
 import { blankDoc, blankLine, lineFromItem, sundryFrom, takeDocNo } from '@/lib/docs'
 import { addDaysISO, todayISO } from '@/lib/utils'
+import { seedDropdowns } from '@/lib/dropdowns'
 
 export const DB_VERSION = 1
 
@@ -52,7 +53,7 @@ export function createSeedDatabase(): Database {
   /* -------------------------------- company -------------------------------- */
   const company: Database['company'] = {
     name: 'Ganga Agro Machinery Pvt. Ltd.', brand: 'Ganga', tagline: 'Tractors · Implements · Genuine Spares',
-    owner: 'Hasmukh Patel', gstin: '24AABCG1234F1Z5', pan: 'AABCG1234F', msme: 'UDYAM-GJ-24-0012345',
+    owner: 'Hasmukh Patel', ownerSalutation: 'Mr.', companyType: 'Private Limited', gstin: '24AABCG1234F1Z5', pan: 'AABCG1234F', msme: 'UDYAM-GJ-24-0012345',
     email: 'accounts@gangaagro.example', mobile: '+91 98250 12345', address1: 'Plot 14, GIDC Industrial Estate', address2: 'Gondal Road',
     city: 'Rajkot', taluka: 'Rajkot', district: 'Rajkot', state: 'Gujarat', country: 'India', pin: '360004',
     website: 'www.gangaagro.example', whatsapp: '+91 98250 12345', facebook: '', instagram: '', linkedin: '', youtube: '',
@@ -264,6 +265,7 @@ export function createSeedDatabase(): Database {
   const db: Database = {
     version: DB_VERSION, seededAt: new Date().toISOString(), company,
     printSetup: { copies: 2, copyLabels: ['Original for Recipient', 'Duplicate for Transporter', 'Triplicate for Supplier'], headerTitle: 'TAX INVOICE', showLogo: true, showSignature: true, footerNote: 'This is a computer generated document.' },
+    dropdowns: seedDropdowns(),
     organizations, branches, departments, designations, categories, units, packingUnits, packingConversions, gauges, taxes, sundries, itemGroups, items,
     accountGroups, parties, warehouses, transporters, docs: [], series, terms, stockMoves: [], serials: [], boms: [], designs: [], workOrders: [],
     ledgers: [], vouchers: [], expenseCategories: [], expenses: [], complaints: [], amcs: [], employees: [], attendance: [], leaves: [],
@@ -558,6 +560,7 @@ export function createSeedDatabase(): Database {
     { id: 'role2', name: 'Sales Manager', description: 'Sales, CRM and dealer network; read-only elsewhere', access: access({ dashboard: 'view', masters: 'view', company: 'view', sales: 'edit', purchase: 'view', inventory: 'view', production: 'view', crm: 'edit', logistics: 'edit', reports: 'view' }) },
     { id: 'role3', name: 'Accountant', description: 'Accounts, reports and payments', access: access({ dashboard: 'view', masters: 'view', sales: 'view', purchase: 'view', accounts: 'edit', reports: 'edit', hr: 'view', inventory: 'view' }) },
     { id: 'role4', name: 'Store Keeper', description: 'Inventory, purchase receipts and production', access: access({ dashboard: 'view', masters: 'view', purchase: 'edit', inventory: 'edit', production: 'edit', sales: 'view', logistics: 'view' }) },
+    { id: 'role5', name: 'Director', description: 'Company-wide oversight; manages master drop-down lists', access: access({ admin: 'view', settings: 'view' }, 'edit') },
   ]
   db.roles = roles
   db.users = [
@@ -565,6 +568,7 @@ export function createSeedDatabase(): Database {
     { id: 'u2', username: 'manager', password: 'manager123', name: 'Priya Shah', roleId: 'role2', email: 'priya@gangaagro.example', status: 'Active', orgId: 'org1' },
     { id: 'u3', username: 'accounts', password: 'accounts123', name: 'Nirali Joshi', roleId: 'role3', email: 'nirali@gangaagro.example', status: 'Active', orgId: 'org1' },
     { id: 'u4', username: 'store', password: 'store123', name: 'Rajesh Solanki', roleId: 'role4', email: 'rajesh@gangaagro.example', status: 'Active', orgId: 'org1' },
+    { id: 'u5', username: 'director', password: 'director123', name: 'Kiran Patel', roleId: 'role5', email: 'director@gangaagro.example', status: 'Active', orgId: 'org1' },
   ] as User[]
   db.alertRules = [
     { id: 'ar1', name: 'Low stock warning', trigger: 'Low stock', channel: 'Email', enabled: true, threshold: 0 },

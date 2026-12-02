@@ -126,6 +126,12 @@ export function Modal({ open, onClose, title, subtitle, size = 'md', footer, chi
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        // The panel clips its overflow and must never scroll itself; only the
+        // body below does. Focusing an off-flow element (e.g. a visually hidden
+        // input) would otherwise scroll everything out of view and leave a blank panel.
+        onScroll={(event) => {
+          if (event.currentTarget.scrollTop !== 0) event.currentTarget.scrollTop = 0
+        }}
         className={cn(
           'relative z-10 my-4 flex w-full flex-col overflow-hidden rounded-3xl bg-surface shadow-modal outline-none sm:my-8',
           open ? 'animate-slide-up' : 'animate-scale-out',

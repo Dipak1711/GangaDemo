@@ -442,7 +442,10 @@ export function CrudPage(props: CrudProps) {
                 }
                 return (
                   <div key={f.key} className={span}>
-                    <Field label={f.type === 'checkbox' ? undefined : f.label} required={f.required} error={error} hint={f.type === 'checkbox' ? undefined : f.hint}>
+                    {/* Custom controls hold several inputs and buttons, so they get a plain heading
+                        instead of a wrapping <label> (which would forward stray clicks to their first input). */}
+                    <Field label={f.type === 'checkbox' || f.render ? undefined : f.label} required={f.required} error={error} hint={f.type === 'checkbox' ? undefined : f.hint}>
+                      {f.render ? <span className="text-[13px] font-semibold text-silver-700">{f.label}</span> : null}
                       {f.type === 'checkbox' ? <div className="flex h-[42px] items-center">{control}</div> : control}
                     </Field>
                   </div>

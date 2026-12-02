@@ -15,6 +15,8 @@ import { Field, Input, Select } from '@/components/ui/Form'
 import { byId, nameOf, stockMap, stockStatus, stockValue, taxRate } from '@/lib/calc'
 import { formatCurrency, formatNumber, uid } from '@/lib/utils'
 import { ActiveBadge, dateCell, money, strong, sub } from '@/pages/common'
+import { dropdownOptions, sameLabel } from '@/lib/dropdowns'
+import { PartyDocuments } from '@/components/PartyDocuments'
 
 const status = (key = 'status'): FieldDef => ({ key, label: 'Status', type: 'select', required: true, options: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }] })
 const dup = (rows: Row[], key: string, value: string, id: string) => rows.some((r) => r.id !== id && String(r[key]).trim().toLowerCase() === value.trim().toLowerCase())
@@ -61,9 +63,10 @@ export function DepartmentsPage() {
       ]}
       fields={[
         { key: 'branchId', label: 'Branch', type: 'select', required: true, options: (db) => opts(db.branches) },
-        { key: 'name', label: 'Department name', required: true },
+        { key: 'name', label: 'Department name', type: 'select', required: true, options: (db, d) => dropdownOptions(db, 'departments', d.name), hint: 'Manage this list under Admin / Security → Drop-down Lists' },
       ]}
       filters={[{ key: 'branch', label: 'Branch', options: (db) => opts(db.branches), test: (r, v) => r.branchId === v }]}
+      validate={(d, db) => (db.departments.some((x) => x.id !== d.id && x.branchId === d.branchId && sameLabel(x.name, String(d.name))) ? { name: 'This branch already has this department.' } : {})}
       modalSize="md"
     />
   )
@@ -74,18 +77,19 @@ export function DesignationsPage() {
     <CrudPage
       collection="designations" entity="Designation" title="Designations" icon={<UserRoundCheck className="h-5 w-5" />} eyebrow="Company Profile"
       description="Designations with the person responsible."
-      blank={(db) => ({ id: uid('ds'), branchId: db.branches[0]?.id ?? '', departmentId: '', name: '', person: '', contact: '' })}
+      blank={(db) => ({ id: uid('ds'), branchId: db.branches[0]?.id ?? '', departmentId: '', name: '', salutation: '', person: '', contact: '' })}
       columns={[
         { key: 'branchId', label: 'Branch', render: (r, db) => nameOf(db.branches, r.branchId), text: (r, db) => nameOf(db.branches, r.branchId), hideBelow: 'md' },
         { key: 'departmentId', label: 'Department', render: (r, db) => nameOf(db.departments, r.departmentId), text: (r, db) => nameOf(db.departments, r.departmentId) },
         { key: 'name', label: 'Designation', render: (r) => strong(r.name) },
-        { key: 'person', label: 'Person' },
+        { key: 'person', label: 'Person', render: (r) => (r.person ? [r.salutation, r.person].filter(Boolean).join(' ') : '—'), text: (r) => [r.salutation, r.person].filter(Boolean).join(' ') },
         { key: 'contact', label: 'Contact', hideBelow: 'md' },
       ]}
       fields={[
         { key: 'branchId', label: 'Branch', type: 'select', required: true, options: (db) => opts(db.branches) },
         { key: 'departmentId', label: 'Department', type: 'select', required: true, options: (db, d) => opts(db.departments.filter((x) => x.branchId === d.branchId)), hint: 'Departments of the chosen branch' },
-        { key: 'name', label: 'Designation', required: true }, { key: 'person', label: 'Person name' },
+        { key: 'name', label: 'Designation', type: 'select', required: true, options: (db, d) => dropdownOptions(db, 'designations', d.name), hint: 'Manage this list under Admin / Security → Drop-down Lists' },
+        { key: 'salutation', label: 'Salutation', type: 'select', options: (db, d) => dropdownOptions(db, 'salutations', d.salutation) }, { key: 'person', label: 'Person name' },
         { key: 'contact', label: 'Contact', type: 'tel' },
       ]}
       modalSize="md"
@@ -422,40 +426,6 @@ const PARTY_CATEGORIES: Record<PartyType, string[]> = {
   Vendor: ['Manufacturer', 'Distributor', 'Retailer', 'Wholesaler', 'Service Provider'],
   Dealer: ['Dealer'],
 }
-const DOC_TYPES = ['Aadhar', 'Bank Passbook', 'GST Certificate', 'IEC Certificate', 'MSME Certificate', 'PAN Card', 'Agreement']
-
-function PartyDocuments({ draft, set }: { draft: Row; set: (k: string, v: unknown) => void }) {
-  const [type, setType] = useState(DOC_TYPES[0])
-  const docs = (draft.documents ?? []) as Array<{ type: string; fileName: string }>
-  return (
-    <div className="rounded-xl bg-silver-50 p-3 ring-1 ring-silver-200">
-      <div className="flex flex-wrap items-end gap-2">
-        <Field label="Document type" className="min-w-44 flex-1">
-          <Select value={type} onChange={(e) => setType(e.target.value)}>{DOC_TYPES.map((d) => <option key={d}>{d}</option>)}</Select>
-        </Field>
-        <label className="pressable inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-surface px-4 text-[13.5px] font-semibold text-navy-800 shadow-flat hover:bg-silver-50">
-          <Plus className="h-4 w-4" /> Attach file
-          <input type="file" className="sr-only" onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) set('documents', [...docs, { type, fileName: f.name }])
-            e.target.value = ''
-          }} />
-        </label>
-      </div>
-      {docs.length > 0 ? (
-        <ul className="mt-3 divide-y divide-silver-200 rounded-lg bg-surface ring-1 ring-silver-200">
-          {docs.map((d, i) => (
-            <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span><strong className="text-navy-900">{d.type}</strong> · <span className="text-silver-600">{d.fileName}</span></span>
-              <button type="button" aria-label="Remove document" className="rounded-md p-1 text-rose-600 hover:bg-rose-50" onClick={() => set('documents', docs.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="mt-2 text-xs text-silver-600">Only the file name is kept in this demo.</p>}
-    </div>
-  )
-}
-
 export function PartiesPage({ type }: { type: PartyType }) {
   const scope = useMemo(() => (r: Row) => r.type === type, [type])
   const plural = type === 'Customer' ? 'Customers' : type === 'Vendor' ? 'Vendors' : 'Dealers'
@@ -493,7 +463,7 @@ export function PartiesPage({ type }: { type: PartyType }) {
         { key: 'openingBalance', label: 'Opening balance (₹)', type: 'number', min: 0, section: 'Credit & opening' },
         { key: 'balanceType', label: 'Dr / Cr', type: 'select', options: [{ value: 'Dr', label: 'Debit (receivable)' }, { value: 'Cr', label: 'Credit (payable)' }] },
         { key: 'creditDays', label: 'Credit days', type: 'number', min: 0 },
-        { key: 'documents', label: 'Documents', section: 'Documents', render: (d, set) => <PartyDocuments draft={d} set={set} /> },
+        { key: 'documents', label: 'Documents', section: 'Documents', render: (d, set) => <PartyDocuments value={d.documents} onChange={(next) => set('documents', next.map((doc) => ({ ...doc, type: doc.type.replace(/\s+/g, ' ').trimStart() })))} /> },
       ]}
       filters={[
         { key: 'state', label: 'State', options: (d) => [...new Set(d.parties.filter((p) => p.type === type).map((p) => p.state))].filter(Boolean).map((s) => ({ value: s, label: s })), test: (r, v) => r.state === v },
@@ -505,12 +475,14 @@ export function PartiesPage({ type }: { type: PartyType }) {
         { label: 'Active', value: 0, numericValue: rows.filter((r) => r.status === 'Active').length, icon: <MapPin className="h-5 w-5" />, tone: 'cyan' },
         { label: 'Cities covered', value: 0, numericValue: new Set(rows.map((r) => r.city)).size, icon: <MapPin className="h-5 w-5" />, tone: 'violet' },
       ]}
+      prepare={(d) => ({ ...d, documents: ((d.documents ?? []) as Array<{ type: string; number?: string }>).map((doc) => ({ ...doc, type: doc.type.trim(), number: (doc.number ?? '').trim() })) })}
       validate={(d, database) => {
         const e: Record<string, string> = {}
         if (dup(database.parties as unknown as Row[], 'code', d.code, d.id)) e.code = 'This code is already used.'
         if (d.gstin && !/^[0-9A-Z]{15}$/i.test(String(d.gstin).trim())) e.gstin = 'GSTIN must be 15 letters/digits.'
         if (d.pan && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(String(d.pan).trim())) e.pan = 'PAN looks like ABCDE1234F.'
         if (d.phone && String(d.phone).replace(/\D/g, '').length < 10) e.phone = 'Enter a valid phone number.'
+        if (((d.documents ?? []) as Array<{ type: string }>).some((doc) => !doc.type.trim())) e.documents = 'Type a name for every document marked “Other”.'
         return e
       }}
       modalSize="xl"

@@ -5,7 +5,7 @@ import {
   Gauge, Handshake, Headset, KeyRound, Landmark, Layers, LayoutDashboard, LayoutGrid, ListChecks, MapPin, Network, Package, PackageCheck,
   Percent, PieChart, Printer, Receipt, Recycle, Repeat, Ruler, ScrollText, Settings2, ShieldCheck, ShoppingCart, Store, Tags, Truck,
   Undo2, UserCog, Users, Wallet, Warehouse, Wrench, ArrowLeftRight, Banknote, BellRing, Hash, Scale, UserRoundCheck, Building,
-  ReceiptText, TrendingUp, TrendingDown, FolderTree, HandCoins, FileInput, Lock, Navigation, Scissors, BadgeIndianRupee,
+  ReceiptText, ListOrdered, TrendingUp, TrendingDown, FolderTree, HandCoins, FileInput, Lock, Navigation, Scissors, BadgeIndianRupee,
 } from 'lucide-react'
 
 export type SectionId =
@@ -147,6 +147,7 @@ export const NAV_ITEMS: NavItem[] = [
   n('admin', 'admin', '/admin/organizations', 'Company Profiles', Building, 'Organisations'),
   n('admin', 'admin', '/admin/users', 'User Assignments', UserCog, 'Users and their roles'),
   n('admin', 'admin', '/admin/roles', 'Roles & Permissions', KeyRound, 'Access matrix per module'),
+  n('admin', 'admin', '/admin/dropdowns', 'Drop-down Lists', ListOrdered, 'Master options used in drop-downs across the app'),
   n('admin', 'admin', '/admin/activity', 'Activity Log', Activity, 'Audit trail'),
   n('admin', 'admin', '/admin/switch', 'Switch Profile', Lock, 'Change active company'),
 

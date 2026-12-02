@@ -9,6 +9,10 @@ export interface Company {
   brand: string
   tagline: string
   owner: string
+  /** Salutation shown before the owner's name (from the Salutations list). */
+  ownerSalutation: string
+  /** Legal form of the business (from the Company Types list). */
+  companyType: string
   gstin: string
   pan: string
   msme: string
@@ -59,9 +63,23 @@ export interface Designation {
   branchId: ID
   departmentId: ID
   name: string
+  salutation?: string
   person: string
   contact: string
 }
+
+/* ------------------------------------------------------------------ */
+/* Drop-down lists (managed under Admin / Security)                    */
+/* ------------------------------------------------------------------ */
+
+export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations'
+export interface DropdownItem {
+  id: ID
+  label: string
+  active: boolean
+}
+/** Master option lists, each kept in display order. */
+export type DropdownLists = Record<DropdownKey, DropdownItem[]>
 
 /* ------------------------------------------------------------------ */
 /* Masters                                                             */
@@ -171,8 +189,15 @@ export interface AccountGroup {
 }
 export type PartyType = 'Customer' | 'Vendor' | 'Dealer'
 export interface PartyDocument {
+  /** Key of the stored file (IndexedDB). Missing on entries saved before files were kept. */
+  id?: ID
   type: string
+  /** Certificate / card number, if any. */
+  number?: string
   fileName: string
+  mime?: string
+  size?: number
+  uploadedAt?: string
 }
 export interface Party {
   id: ID
@@ -558,6 +583,7 @@ export interface Database {
   seededAt: string
   company: Company
   printSetup: PrintSetup
+  dropdowns: DropdownLists
   organizations: Organization[]
   branches: Branch[]
   departments: Department[]
