@@ -121,6 +121,7 @@ export interface Department {
   id: ID
   branchId: ID
   name: string
+  documents?: PartyDocument[]
 }
 export interface Designation {
   id: ID

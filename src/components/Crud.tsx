@@ -123,7 +123,10 @@ export function CrudPage(props: CrudProps) {
   const location = useLocation()
 
   const [query, setQuery] = useState('')
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({})
+  // A link (e.g. a clickable count elsewhere) can land here pre-filtered, via navigate(..., { state: { filters } }).
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(
+    () => (location.state as { filters?: Record<string, string> } | null)?.filters ?? {},
+  )
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(props.pageSize ?? 10)
   const [draft, setDraft] = useState<Row | null>(null)
