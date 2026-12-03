@@ -97,7 +97,7 @@ export function opts<T extends Record<string, any>>(list: T[], label: keyof T & 
 }
 
 /** Scroll the open dialog so its first error is visible, and put the cursor in that field. */
-function revealFirstError() {
+export function revealFirstError() {
   const dialog = document.querySelector<HTMLElement>('[role=dialog]')
   const target = dialog?.querySelector<HTMLElement>('[aria-invalid="true"], .field-error')
   if (!dialog || !target) return

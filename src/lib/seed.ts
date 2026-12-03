@@ -77,10 +77,32 @@ export function createSeedDatabase(): Database {
 
   /* -------------------------------- branches -------------------------------- */
   const branches: Branch[] = [
-    { id: 'br1', code: 'BR01', name: 'Rajkot Head Office', contact: '+91 281 2345678', address: 'GIDC Industrial Estate, Rajkot', status: 'Open' },
-    { id: 'br2', code: 'BR02', name: 'Jasdan Works', contact: '+91 2821 223344', address: 'Bhadla Road, Jasdan', status: 'Open' },
-    { id: 'br3', code: 'BR03', name: 'Morbi Depot', contact: '+91 2822 334455', address: 'Highway Chokdi, Morbi', status: 'Open' },
-    { id: 'br4', code: 'BR04', name: 'Ahmedabad Sales Office', contact: '+91 79 40012345', address: 'SG Highway, Ahmedabad', status: 'Closed' },
+    {
+      id: 'br1', code: 'BR01', name: 'Rajkot Head Office', contact: '+91 281 2345678', address: 'GIDC Industrial Estate, Rajkot', status: 'Open',
+      description: 'Owned premises. Head office, accounts and main stores.', telephone: '+91 281 2345678', fax: '+91 281 2345679',
+      contacts: [
+        { id: 'bc1', name: 'Hasmukh Patel', mobile: '+91 98250 12345', whatsapp: '+91 98250 12345', email: 'hasmukh@gangaagro.example' },
+        { id: 'bc2', name: 'Priya Shah', mobile: '+91 98250 11001', whatsapp: '+91 98250 11001', email: 'sales@gangaagro.example' },
+      ],
+      documents: [], country: 'India', state: 'Gujarat', district: 'Rajkot', taluka: 'Rajkot', city: 'Rajkot', pin: '360004', address2: 'Gondal Road',
+    },
+    {
+      id: 'br2', code: 'BR02', name: 'Jasdan Works', contact: '+91 2821 223344', address: 'Bhadla Road, Jasdan', status: 'Open',
+      description: 'Rented factory shed. Fabrication and tractor assembly.', telephone: '+91 2821 223344', fax: '',
+      contacts: [{ id: 'bc3', name: 'Dinesh Vaghela', mobile: '+91 98250 11004', whatsapp: '+91 98250 11004', email: 'works@gangaagro.example' }],
+      documents: [], country: 'India', state: 'Gujarat', district: 'Rajkot', taluka: 'Jasdan', city: 'Jasdan', pin: '360050', address2: '',
+    },
+    {
+      id: 'br3', code: 'BR03', name: 'Morbi Depot', contact: '+91 2822 334455', address: 'Highway Chokdi, Morbi', status: 'Open',
+      description: 'Rented godown. Spares depot and service point.', telephone: '+91 2822 334455', fax: '',
+      contacts: [{ id: 'bc4', name: 'Bharat Chauhan', mobile: '+91 98250 11007', whatsapp: '+91 98250 11007', email: 'morbi@gangaagro.example' }],
+      documents: [], country: 'India', state: 'Gujarat', district: 'Morbi', taluka: 'Morbi', city: 'Morbi', pin: '363641', address2: '',
+    },
+    {
+      id: 'br4', code: 'BR04', name: 'Ahmedabad Sales Office', contact: '+91 79 40012345', address: 'SG Highway, Ahmedabad', status: 'Closed',
+      description: 'Closed. Lease was not renewed; records kept for reference.', telephone: '+91 79 40012345', fax: '',
+      contacts: [], documents: [], country: 'India', state: 'Gujarat', district: 'Ahmedabad', taluka: 'Ahmedabad City', city: 'Ahmedabad', pin: '380054', address2: '',
+    },
   ]
   const departments: Department[] = [
     { id: 'dp1', branchId: 'br1', name: 'Sales & Marketing' }, { id: 'dp2', branchId: 'br1', name: 'Purchase' },

@@ -87,11 +87,35 @@ export interface Organization {
 
 export interface Branch {
   id: ID
+  /** BR01, BR02 … (auto-generated). */
   code: string
   name: string
+  /** Main phone number; kept equal to `telephone` for older screens. */
   contact: string
+  /** Address line 1. */
   address: string
   status: 'Open' | 'Closed'
+  /* Optional so branches saved before the full branch form still load. */
+  description?: string
+  telephone?: string
+  fax?: string
+  contacts?: BranchContact[]
+  documents?: PartyDocument[]
+  country?: string
+  state?: string
+  district?: string
+  taluka?: string
+  city?: string
+  pin?: string
+  address2?: string
+}
+/** A contact person at a branch. */
+export interface BranchContact {
+  id: ID
+  name: string
+  mobile: string
+  whatsapp: string
+  email: string
 }
 export interface Department {
   id: ID

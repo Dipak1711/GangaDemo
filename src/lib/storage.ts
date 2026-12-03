@@ -35,6 +35,21 @@ function repairSampleGstins(db: Database): void {
   }
 }
 
+/**
+ * The sample branches (BR01–BR04) gained descriptions, contacts and full
+ * addresses. Saved copies get only the fields they don't have yet, and only
+ * while their address is still the sample one, so user edits are never replaced.
+ */
+function fillSampleBranchDetails(db: Database, seed: Database): void {
+  for (const branch of db.branches ?? []) {
+    const sample = seed.branches.find((b) => b.id === branch.id)
+    if (!sample || 'country' in branch || branch.address !== sample.address) continue
+    for (const [key, value] of Object.entries(sample)) {
+      if (!(key in branch)) (branch as unknown as Record<string, unknown>)[key] = value
+    }
+  }
+}
+
 /** Fill any collection missing from an older / partial payload with seed defaults. */
 function mergeWithDefaults(parsed: Partial<Database>): Database {
   const seed = createSeedDatabase()
@@ -58,6 +73,7 @@ function mergeWithDefaults(parsed: Partial<Database>): Database {
     }
   }
   repairSampleGstins(out)
+  fillSampleBranchDetails(out, seed)
   return out
 }
 

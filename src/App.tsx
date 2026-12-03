@@ -34,7 +34,7 @@ const ROUTES: Array<[string, ComponentType]> = [
 
   ['/company/profile', L(profile, 'ProfilePage')],
   ['/company/owners', L(profile, 'OwnerProfilePage')],
-  ['/company/branches', L(masters, 'BranchesPage')],
+  ['/company/branches', L(() => import('@/pages/BranchesPage'), 'BranchesPage')],
   ['/company/departments', L(masters, 'DepartmentsPage')],
   ['/company/designations', L(masters, 'DesignationsPage')],
 

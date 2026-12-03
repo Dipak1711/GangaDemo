@@ -27,31 +27,6 @@ const dup = (rows: Row[], key: string, value: string, id: string) => rows.some((
 /* Company                                                             */
 /* ------------------------------------------------------------------ */
 
-export function BranchesPage() {
-  const statusOpts = [{ value: 'Open', label: 'Open' }, { value: 'Closed', label: 'Closed' }]
-  return (
-    <CrudPage
-      collection="branches" entity="Branch" title="Branches" icon={<Store className="h-5 w-5" />} eyebrow="Company Profile"
-      description="Offices, works and depots of the company."
-      blank={(db) => ({ id: uid('br'), code: nextCode(db.branches.map((b) => b.code), CODE_FORMATS.branch), name: '', contact: '', address: '', status: 'Open' })}
-      columns={[
-        { key: 'code', label: 'ID', render: (r) => <span className="font-mono text-xs font-semibold">{r.code}</span> },
-        { key: 'name', label: 'Name', render: (r) => strong(r.name) },
-        { key: 'contact', label: 'Contact' },
-        { key: 'address', label: 'Address', hideBelow: 'md' },
-        { key: 'status', label: 'Status', render: (r) => <ActiveBadge status={r.status} />, text: (r) => r.status },
-      ]}
-      fields={[
-        { key: 'code', label: 'Branch ID', required: true, hint: 'Auto-generated; change only if needed' }, { key: 'name', label: 'Branch name', required: true },
-        { key: 'contact', label: 'Contact number', type: 'tel' }, { key: 'status', label: 'Status', type: 'select', required: true, options: statusOpts },
-        { key: 'address', label: 'Address', type: 'textarea' },
-      ]}
-      modalSize="md"
-      validate={(d, db) => (dup(db.branches as unknown as Row[], 'code', d.code, d.id) ? { code: 'This branch ID already exists.' } : {})}
-    />
-  )
-}
-
 export function DepartmentsPage() {
   return (
     <CrudPage
