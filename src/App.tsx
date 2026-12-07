@@ -25,17 +25,14 @@ const ROUTES: Array<[string, ComponentType]> = [
   ['/', L(() => import('@/pages/DashboardPage'), 'DashboardPage')],
 
   ['/company/profile', L(profile, 'ProfilePage')],
-  ['/company/owners', L(profile, 'OwnerProfilePage')],
   ['/company/branches', L(() => import('@/pages/BranchesPage'), 'BranchesPage')],
   ['/company/departments', L(departments, 'DepartmentsPage')],
   ['/company/designations', L(departments, 'DesignationsPage')],
 
-  ['/admin/organizations', L(admin, 'OrganizationsPage')],
   ['/admin/users', L(admin, 'UsersPage')],
   ['/admin/roles', L(admin, 'RolesPage')],
   ['/admin/dropdowns', L(() => import('@/pages/DropdownListsPage'), 'DropdownListsPage')],
   ['/admin/activity', L(admin, 'ActivityPage')],
-  ['/admin/switch', L(admin, 'SwitchProfilePage')],
 
   ['/settings/config', L(settings, 'ConfigPage')],
   ['/settings/data', L(settings, 'DataPage')],

@@ -6,6 +6,7 @@ import { Topbar } from '@/components/layout/Topbar'
 import { EmptyState } from '@/components/ui/Layout'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { useAccess } from '@/hooks/useAccess'
+import { useCompany } from '@/hooks/useCompany'
 
 function PageFallback() {
   return (
@@ -32,11 +33,12 @@ export function AppLayout() {
   })
   const location = useLocation()
   const { canView } = useAccess()
+  const { company } = useCompany()
 
   useEffect(() => {
     setSidebarOpen(false)
     window.scrollTo({ top: 0 })
-  }, [location.pathname])
+  }, [location.pathname, location.search])
 
   const toggleMini = () => {
     setMini((current) => {
@@ -56,7 +58,8 @@ export function AppLayout() {
       <div className="relative flex min-w-0 flex-1 flex-col">
         <Topbar onMenuClick={() => setSidebarOpen(true)} onToggleCollapse={toggleMini} mini={mini} />
         <main className="flex-1 px-4 py-6 lg:px-9 lg:py-8">
-          <div key={location.pathname} className="page-enter mx-auto flex w-full max-w-[1640px] flex-col gap-5">
+          {/* Keyed by company too, so switching closes any open form and nothing is saved into the wrong one. */}
+          <div key={`${location.pathname}:${company.id}`} className="page-enter mx-auto flex w-full max-w-[1640px] flex-col gap-5">
             {canView ? (
               <ErrorBoundary resetKey={location.pathname}>
                 <Suspense fallback={<PageFallback />}>

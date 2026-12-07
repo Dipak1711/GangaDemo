@@ -6,17 +6,20 @@ import { CrudPage, opts } from '@/components/Crud'
 import { nameOf, uid } from '@/lib/utils'
 import { strong } from '@/pages/common'
 import { activeLabels, dropdownOptions, sameLabel } from '@/lib/dropdowns'
+import { useCompany } from '@/hooks/useCompany'
 import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
 import { SelectOrOther } from '@/components/common/SelectOrOther'
 
 export function DepartmentsPage() {
   const { db } = useData()
+  const { company, branches } = useCompany()
   const departmentOptions = useMemo(() => activeLabels(db, 'departments').map((label) => ({ value: label, label })), [db])
   return (
     <CrudPage
       collection="departments" entity="Department" title="Departments" icon={<Network className="h-5 w-5" />} eyebrow="Company Profile"
-      description="Departments under each branch."
-      blank={(db) => ({ id: uid('dp'), branchId: db.branches[0]?.id ?? '', name: '', documents: [] })}
+      description={`Departments under each branch of ${company.name}.`}
+      scope={(r) => branches.some((b) => b.id === r.branchId)}
+      blank={() => ({ id: uid('dp'), branchId: branches[0]?.id ?? '', name: '', documents: [] })}
       columns={[
         { key: 'branchId', label: 'Branch', render: (r, db) => nameOf(db.branches, r.branchId), text: (r, db) => nameOf(db.branches, r.branchId) },
         { key: 'name', label: 'Department', render: (r) => strong(r.name) },
@@ -40,7 +43,7 @@ export function DepartmentsPage() {
         },
       ]}
       fields={[
-        { key: 'branchId', label: 'Branch', type: 'select', required: true, options: (db) => opts(db.branches) },
+        { key: 'branchId', label: 'Branch', type: 'select', required: true, options: () => opts(branches) },
         {
           key: 'name', label: 'Department name', required: true, hint: 'Manage this list under Admin / Security → Drop-down Lists',
           render: (d, set, error) => (
@@ -64,7 +67,7 @@ export function DepartmentsPage() {
           ),
         },
       ]}
-      filters={[{ key: 'branch', label: 'Branch', options: (db) => opts(db.branches), test: (r, v) => r.branchId === v }]}
+      filters={[{ key: 'branch', label: 'Branch', options: () => opts(branches), test: (r, v) => r.branchId === v }]}
       validate={(d, db) => {
         const e: Record<string, string> = {}
         if (!String(d.name ?? '').trim()) e.name = 'Department name is required.'
@@ -79,11 +82,13 @@ export function DepartmentsPage() {
 }
 
 export function DesignationsPage() {
+  const { company, branches, departments } = useCompany()
   return (
     <CrudPage
       collection="designations" entity="Designation" title="Designations" icon={<UserRoundCheck className="h-5 w-5" />} eyebrow="Company Profile"
-      description="Designations with the person responsible."
-      blank={(db) => ({ id: uid('ds'), branchId: db.branches[0]?.id ?? '', departmentId: '', name: '', salutation: '', person: '', contact: '' })}
+      description={`Designations in ${company.name}, with the person responsible.`}
+      scope={(r) => branches.some((b) => b.id === r.branchId)}
+      blank={() => ({ id: uid('ds'), branchId: branches[0]?.id ?? '', departmentId: '', name: '', salutation: '', person: '', contact: '' })}
       columns={[
         { key: 'branchId', label: 'Branch', render: (r, db) => nameOf(db.branches, r.branchId), text: (r, db) => nameOf(db.branches, r.branchId), hideBelow: 'md' },
         { key: 'departmentId', label: 'Department', render: (r, db) => nameOf(db.departments, r.departmentId), text: (r, db) => nameOf(db.departments, r.departmentId) },
@@ -92,15 +97,15 @@ export function DesignationsPage() {
         { key: 'contact', label: 'Contact', hideBelow: 'md' },
       ]}
       fields={[
-        { key: 'branchId', label: 'Branch', type: 'select', required: true, options: (db) => opts(db.branches) },
+        { key: 'branchId', label: 'Branch', type: 'select', required: true, options: () => opts(branches) },
         { key: 'departmentId', label: 'Department', type: 'select', required: true, options: (db, d) => opts(db.departments.filter((x) => x.branchId === d.branchId)), hint: 'Departments of the chosen branch' },
         { key: 'name', label: 'Designation', type: 'select', required: true, options: (db, d) => dropdownOptions(db, 'designations', d.name), hint: 'Manage this list under Admin / Security → Drop-down Lists' },
         { key: 'salutation', label: 'Salutation', type: 'select', options: (db, d) => dropdownOptions(db, 'salutations', d.salutation) }, { key: 'person', label: 'Person name' },
         { key: 'contact', label: 'Contact', type: 'tel' },
       ]}
       filters={[
-        { key: 'branch', label: 'Branch', options: (db) => opts(db.branches), test: (r, v) => r.branchId === v },
-        { key: 'department', label: 'Department', options: (db) => db.departments.map((d) => ({ value: d.id, label: `${d.name} — ${nameOf(db.branches, d.branchId)}` })), test: (r, v) => r.departmentId === v },
+        { key: 'branch', label: 'Branch', options: () => opts(branches), test: (r, v) => r.branchId === v },
+        { key: 'department', label: 'Department', options: () => departments.map((d) => ({ value: d.id, label: `${d.name} — ${nameOf(branches, d.branchId)}` })), test: (r, v) => r.departmentId === v },
       ]}
       modalSize="md"
     />

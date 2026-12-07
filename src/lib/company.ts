@@ -44,16 +44,19 @@ export function shareLabel(companyType: string): string | null {
   return 'Profit share %'
 }
 
-/** How each company type is owned — shown on the Owner Profile page. */
-export const OWNERSHIP_GUIDE: Array<{ type: string; who: string; note: string }> = [
-  { type: 'Proprietorship', who: '1 Proprietor', note: 'One person owns and runs the business.' },
-  { type: 'Partnership', who: '2+ Partners', note: 'Partners share profit as per the partnership deed.' },
-  { type: 'LLP', who: '2+ Designated partners', note: 'Partners with limited liability under the LLP Act.' },
-  { type: 'Private Limited', who: '2+ Directors', note: 'Directors run the company; shareholders own it.' },
-]
 export const blankContact = (): CompanyContact => ({ id: uid('ct'), department: '', label: '', email: '', mobile: '', whatsapp: '' })
 export const blankSocial = (): SocialLink => ({ id: uid('sl'), platform: '', url: '' })
 export const blankRegistration = (): RegistrationEntry => ({ key: uid('reg'), custom: true, type: '', number: '', fileName: '', history: [] })
+
+/** A company with every single-value field empty. The lists are filled in by `normalizeCompany`. */
+export function blankCompany(values: Pick<Company, 'id' | 'code' | 'name'> & Partial<Company>): Company {
+  return {
+    brand: '', tagline: '', owner: '', ownerSalutation: '', companyType: '', gstin: '', pan: '', msme: '', email: '', mobile: '',
+    address1: '', address2: '', city: '', taluka: '', district: '', state: 'Gujarat', country: 'India', pin: '',
+    website: '', whatsapp: '', facebook: '', instagram: '', linkedin: '', youtube: '', currency: 'INR',
+    ...values,
+  }
+}
 
 /**
  * The profile with every list filled in. Profiles saved before these lists

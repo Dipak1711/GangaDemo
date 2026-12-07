@@ -3,12 +3,15 @@ import type { ActivityEntry, CollectionKey, Database } from '@/types'
 import { cloneDatabase, loadDatabase, resetDatabase, saveDatabase, mergeWithDefaults } from '@/lib/storage'
 import { uid } from '@/lib/utils'
 import { pruneFiles } from '@/lib/fileStore'
+import { companyOfRecord } from '@/lib/scope'
+import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 
 type Row = { id: string }
 export interface Audit {
   action: ActivityEntry['action']
   entity: string
   detail: string
+  companyId?: string
 }
 
 interface DataContextValue {
@@ -17,7 +20,8 @@ interface DataContextValue {
   mutate: <T>(recipe: (draft: Database) => T, audit?: Audit) => T
   upsert: <K extends CollectionKey>(collection: K, record: Database[K][number], label: string) => void
   remove: <K extends CollectionKey>(collection: K, id: string, label: string, entity: string) => void
-  restore: (trashId: string) => boolean
+  /** Puts a deleted record back; returns why it could not, or null when done. */
+  restore: (trashId: string) => string | null
   purge: (trashId: string) => void
   setActor: (name: string) => void
   reset: () => void
@@ -53,11 +57,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(d.history)) for (const h of d.history as Array<{ id?: unknown }>) if (typeof h?.id === 'string') keep.add(h.id)
       }
     }
-    collect(dbRef.current.company.documents)
+    dbRef.current.companies.forEach((c) => { collect(c.documents); collect(c.registrations) })
     dbRef.current.branches.forEach((b) => collect(b.documents))
     dbRef.current.departments.forEach((d) => collect(d.documents))
-    collect(dbRef.current.company.registrations)
-    dbRef.current.trash.forEach((t) => collect(t.record.documents))
+    dbRef.current.trash.forEach((t) => { collect(t.record.documents); collect(t.record.registrations) })
     pruneFiles(keep).catch(() => { /* file storage unavailable; nothing to clean */ })
   }, [])
 
@@ -88,7 +91,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           else list[index] = record as Row
           return created
         },
-        { action: dbRef.current[collection].some((r) => (r as Row).id === (record as Row).id) ? 'Updated' : 'Created', entity: String(collection), detail: label },
+        { action: dbRef.current[collection].some((r) => (r as Row).id === (record as Row).id) ? 'Updated' : 'Created', entity: String(collection), detail: label, companyId: companyOfRecord(dbRef.current, collection, record as object) },
       )
     },
     [mutate],
@@ -96,6 +99,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const remove = useCallback<DataContextValue['remove']>(
     (collection, id, label, entity) => {
+      const target = (dbRef.current[collection] as unknown as Row[]).find((r) => r.id === id)
+      const companyId = target ? companyOfRecord(dbRef.current, collection, target) : undefined
       mutate(
         (draft) => {
           const list = draft[collection] as unknown as Row[]
@@ -104,29 +109,41 @@ export function DataProvider({ children }: { children: ReactNode }) {
           const [record] = list.splice(index, 1)
           draft.trash.unshift({
             id: uid('trash'), collection: String(collection), label, deletedAt: new Date().toISOString(),
-            deletedBy: actorRef.current, record: record as unknown as Record<string, unknown>,
+            deletedBy: actorRef.current, companyId, record: record as unknown as Record<string, unknown>,
           })
         },
-        { action: 'Deleted', entity, detail: label },
+        { action: 'Deleted', entity, detail: label, companyId },
       )
     },
     [mutate],
   )
 
   const restore = useCallback(
-    (trashId: string) =>
+    (trashId: string) => {
+      const current = dbRef.current
+      const entry = current.trash.find((t) => t.id === trashId)
+      if (!entry || !Array.isArray((current as unknown as Record<string, unknown>)[entry.collection])) return 'Could not restore this record.'
+      const record = { ...entry.record } as Record<string, unknown>
+      // A record can only go back under a parent that still exists.
+      if (entry.collection === 'branches' && !current.companies.some((c) => c.id === record.companyId)) return 'Restore its company first.'
+      if (entry.collection === 'departments' && !current.branches.some((b) => b.id === record.branchId)) return 'Restore its branch first.'
+      if (entry.collection === 'designations' && !current.departments.some((d) => d.id === record.departmentId)) return 'Restore its department first.'
+      // Its ID may have been given to a newer record since it was deleted.
+      if (entry.collection === 'companies' && current.companies.some((c) => c.code === record.code)) record.code = nextCode(current.companies.map((c) => c.code), CODE_FORMATS.company)
+      if (entry.collection === 'branches') {
+        const siblings = current.branches.filter((b) => b.companyId === record.companyId)
+        if (siblings.some((b) => b.code === record.code)) record.code = nextCode(siblings.map((b) => b.code), CODE_FORMATS.branch)
+      }
+      if (entry.collection === 'users' && !current.companies.some((c) => c.id === record.companyId)) record.companyId = current.companies[0]?.id
       mutate(
         (draft) => {
-          const entry = draft.trash.find((t) => t.id === trashId)
-          if (!entry) return false
-          const list = (draft as unknown as Record<string, unknown>)[entry.collection]
-          if (!Array.isArray(list)) return false
-          list.push(entry.record)
+          ;((draft as unknown as Record<string, unknown>)[entry.collection] as unknown[]).push(record)
           draft.trash = draft.trash.filter((t) => t.id !== trashId)
-          return true
         },
-        { action: 'Restored', entity: 'recycle bin', detail: dbRef.current.trash.find((t) => t.id === trashId)?.label ?? '' },
-      ),
+        { action: 'Restored', entity: 'recycle bin', detail: entry.label, companyId: entry.companyId },
+      )
+      return null
+    },
     [mutate],
   )
 

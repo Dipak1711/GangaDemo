@@ -5,6 +5,9 @@ export type ID = string
 /* ------------------------------------------------------------------ */
 
 export interface Company {
+  id: ID
+  /** CO01, CO02 … (auto-generated). */
+  code: string
   name: string
   brand: string
   tagline: string
@@ -33,7 +36,6 @@ export interface Company {
   linkedin: string
   youtube: string
   currency: string
-  financialYearStart: string
   /*
    * Richer profile data. Optional so older saved profiles still load; they are
    * filled from the single-value fields above (see lib/company.ts), and the
@@ -76,17 +78,10 @@ export interface SocialLink {
   url: string
 }
 
-export interface Organization {
-  id: ID
-  name: string
-  gstin: string
-  city: string
-  state: string
-  status: 'Active' | 'Inactive'
-}
-
 export interface Branch {
   id: ID
+  /** The company this branch belongs to; its departments and designations follow it. */
+  companyId: ID
   /** BR01, BR02 … (auto-generated). */
   code: string
   name: string
@@ -207,7 +202,8 @@ export interface User {
   roleId: ID
   email: string
   status: 'Active' | 'Disabled'
-  orgId: ID
+  /** The company this user is currently working in. */
+  companyId: ID
 }
 export interface ActivityEntry {
   id: ID
@@ -216,6 +212,8 @@ export interface ActivityEntry {
   action: 'Created' | 'Updated' | 'Deleted' | 'Restored' | 'Login' | 'Logout' | 'System'
   entity: string
   detail: string
+  /** Set for changes to one company's data; left out for things common to all companies. */
+  companyId?: ID
 }
 export interface TrashEntry {
   id: ID
@@ -223,6 +221,7 @@ export interface TrashEntry {
   label: string
   deletedAt: string
   deletedBy: string
+  companyId?: ID
   record: Record<string, unknown>
 }
 /* ------------------------------------------------------------------ */
@@ -232,9 +231,10 @@ export interface TrashEntry {
 export interface Database {
   version: number
   seededAt: string
-  company: Company
+  /** Common to all companies. */
+  financialYearStart: string
   dropdowns: DropdownLists
-  organizations: Organization[]
+  companies: Company[]
   branches: Branch[]
   departments: Department[]
   designations: Designation[]

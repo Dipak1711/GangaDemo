@@ -1,23 +1,27 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Building2, FileText, Globe, KeyRound, Mail, MapPin, Pencil, Phone, Plus, Save, ShieldCheck, Trash2, UserRound, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { ArrowLeft, ArrowLeftRight, Building2, Eye, FileText, Globe, MapPin, Pencil, Phone, Plus, Save, ShieldCheck, Store, Trash2, UserRound, Users } from 'lucide-react'
 import type { Company, CompanyContact, CompanyOwner, SocialLink } from '@/types'
 import { useData } from '@/store/DataContext'
-import { useAuth } from '@/store/AuthContext'
 import { useToast } from '@/store/ToastContext'
 import { useAccess } from '@/hooks/useAccess'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
-import { Card, CardHeader } from '@/components/ui/Card'
+import { Card } from '@/components/ui/Card'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { FormSection } from '@/components/ui/FormSection'
-import { EmptyState, PageHeader } from '@/components/ui/Layout'
+import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
+import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { CascadingAddressFields, readAddress, validateAddress, writeAddress, type AddressErrors, type AddressKeyMap, type AddressPart, type AddressValue } from '@/components/common/CascadingAddressFields'
 import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
 import { RegistrationManager } from '@/components/common/RegistrationManager'
 import { dropdownOptions } from '@/lib/dropdowns'
-import { blankContact, blankOwner, blankSocial, DEFAULT_REGISTRATIONS, designationsFor, isSingleOwner, normalizeCompany, OWNERSHIP_GUIDE, ownerRole, prepareCompany, shareLabel, validateCompany } from '@/lib/company'
-import { cn } from '@/lib/utils'
+import { blankCompany, blankContact, blankOwner, blankSocial, DEFAULT_REGISTRATIONS, designationsFor, isSingleOwner, normalizeCompany, ownerRole, prepareCompany, shareLabel, validateCompany } from '@/lib/company'
+import { cn, uid } from '@/lib/utils'
+import { sameLabel } from '@/lib/dropdowns'
+import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
+import { inUse } from '@/lib/refs'
+import { useCompany, useSwitchCompany } from '@/hooks/useCompany'
 
 /** Where each address part lives on the company record. */
 const COMPANY_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', district: 'district', taluka: 'taluka', city: 'city', pincode: 'pin', line1: 'address1', line2: 'address2' }
@@ -58,28 +62,168 @@ const RemoveRow = ({ label, onClick }: { label: string; onClick: () => void }) =
 )
 
 /* ------------------------------------------------------------------ */
-/* My Profile                                                          */
+/* My Profile: every company, or the one named by ?id=                 */
 /* ------------------------------------------------------------------ */
 
 export function ProfilePage() {
+  const { db } = useData()
+  const [params, setParams] = useSearchParams()
+  const selected = db.companies.find((c) => c.id === params.get('id'))
+  return selected
+    ? <CompanyForm key={selected.id} company={selected} onBack={() => setParams({})} />
+    : <CompanyList onOpen={(id) => setParams({ id })} />
+}
+
+const nameTaken = (companies: Company[], name: string, id: string) => companies.some((c) => c.id !== id && sameLabel(c.name, name))
+
+/* ------------------------------------------------------------------ */
+/* Cards                                                               */
+/* ------------------------------------------------------------------ */
+
+function CompanyList({ onOpen }: { onOpen: (id: string) => void }) {
+  const { db } = useData()
+  const { canEdit } = useAccess()
+  const { company: current } = useCompany()
+  const switchCompany = useSwitchCompany()
+  const [query, setQuery] = useState('')
+  const [adding, setAdding] = useState(false)
+  const term = query.trim().toLowerCase()
+  const shown = db.companies
+    .filter((c) => !term || [c.code, c.name, c.brand, c.city, c.state, c.gstin].join(' ').toLowerCase().includes(term))
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
+
+  return (
+    <>
+      <PageHeader title="My Profile" eyebrow="Company Profile" icon={<Building2 className="h-5 w-5" />} description="Your companies. Switch to one to work with its branches, departments and designations."
+        actions={canEdit ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add Company</Button> : undefined} />
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SearchInput value={query} onChange={setQuery} placeholder="Search companies, cities, GSTIN…" className="w-full sm:w-80" />
+        <span className="tnum ml-auto text-xs font-medium text-silver-600">{shown.length} of {db.companies.length} companies</span>
+      </div>
+
+      {shown.length === 0 ? (
+        <EmptyState icon={<Building2 className="h-5 w-5" />} title="No companies match" description="Try another search." />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {shown.map((c) => {
+            const isCurrent = c.id === current.id
+            const branches = db.branches.filter((b) => b.companyId === c.id).length
+            const owner = c.owners?.[0]?.name || c.owner
+            const place = [c.city, c.state].filter(Boolean).join(', ')
+            return (
+              <Card key={c.id} padded={false} className={cn('flex min-h-[260px] flex-col p-5', isCurrent && 'ring-2 ring-sapphire-500')}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="rounded-lg bg-sapphire-50 px-2 py-1 font-mono text-xs font-bold text-sapphire-700 ring-1 ring-sapphire-200">{c.code}</span>
+                  {isCurrent ? <Badge tone="success" dot>Active</Badge> : null}
+                </div>
+                <h3 className="mt-3 line-clamp-2 text-[17px] leading-snug font-bold text-navy-900">{c.name}</h3>
+                <p className="mt-1 text-xs text-silver-600">{c.companyType || 'Company type not set'}</p>
+                <div className="mt-4 flex flex-col gap-1.5 text-sm text-navy-800">
+                  <span className="flex min-w-0 items-center gap-2"><UserRound className="h-4 w-4 shrink-0 text-silver-500" /><span className="truncate">{owner || 'No owner added'}</span></span>
+                  <span className="flex min-w-0 items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-silver-500" /><span className="truncate">{place || 'Address not set'}</span></span>
+                  <span className="flex items-center gap-2"><Store className="h-4 w-4 shrink-0 text-silver-500" />{branches} branch{branches === 1 ? '' : 'es'}</span>
+                </div>
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-silver-200 pt-3">
+                  {isCurrent
+                    ? <span className="text-xs font-semibold text-silver-600">Currently working here</span>
+                    : <Button size="sm" icon={<ArrowLeftRight className="h-4 w-4" />} onClick={() => switchCompany(c)} aria-label={`Switch to ${c.name}`}>Switch</Button>}
+                  <Button size="sm" variant="outline" icon={canEdit ? <Pencil className="h-4 w-4" /> : <Eye className="h-4 w-4" />} onClick={() => onOpen(c.id)} aria-label={`${canEdit ? 'View / Edit' : 'View'} ${c.name}`}>{canEdit ? 'View / Edit' : 'View'}</Button>
+                </div>
+              </Card>
+            )
+          })}
+          {canEdit && !term ? (
+            <button type="button" onClick={() => setAdding(true)} className="flex min-h-[260px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-silver-300 text-silver-600 transition-colors hover:border-[#ed7333] hover:bg-[#ed7333]/5 hover:text-[#c4531c]">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-silver-100"><Plus className="h-5 w-5" /></span>
+              <span className="text-sm font-semibold">Add Company</span>
+              <span className="text-xs">Next ID: {nextCode(db.companies.map((c) => c.code), CODE_FORMATS.company)}</span>
+            </button>
+          ) : null}
+        </div>
+      )}
+
+      {adding ? <AddCompany onClose={() => setAdding(false)} onAdded={onOpen} /> : null}
+    </>
+  )
+}
+
+function AddCompany({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
+  const { db, upsert } = useData()
+  const toast = useToast()
+  const [draft, setDraft] = useState({ name: '', companyType: '', city: '' })
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const set = (key: keyof typeof draft, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }))
+    setErrors((e) => ({ ...e, [key]: '' }))
+  }
+  const save = () => {
+    const name = draft.name.trim()
+    const found: Record<string, string> = {}
+    if (!name) found.name = 'Company name is required.'
+    else if (nameTaken(db.companies, name, '')) found.name = 'Another company already has this name.'
+    if (!draft.companyType) found.companyType = 'Choose the company type.'
+    if (!draft.city.trim()) found.city = 'City is required.'
+    if (Object.keys(found).length) return setErrors(found)
+    const record = blankCompany({ id: uid('co'), code: nextCode(db.companies.map((c) => c.code), CODE_FORMATS.company), name, companyType: draft.companyType, city: draft.city.trim() })
+    upsert('companies', record, `${record.code} ${record.name}`)
+    toast.success(`${record.name} added. Complete its profile here.`)
+    onAdded(record.id)
+  }
+  return (
+    <Modal open onClose={onClose} size="md" title="Add company" subtitle="The rest of the profile can be filled in next"
+      footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={save}>Add company</Button></>}>
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }} noValidate>
+        <Field label="Company name" required error={errors.name}><Input value={draft.name} onChange={(e) => set('name', e.target.value)} invalid={Boolean(errors.name)} /></Field>
+        <Field label="Company type" required error={errors.companyType}>
+          <Select value={draft.companyType} onChange={(e) => set('companyType', e.target.value)} invalid={Boolean(errors.companyType)}>
+            <option value="">Select…</option>
+            {dropdownOptions(db, 'companyTypes').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+        </Field>
+        <Field label="City" required error={errors.city}><Input value={draft.city} onChange={(e) => set('city', e.target.value)} invalid={Boolean(errors.city)} /></Field>
+        <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
+      </form>
+    </Modal>
+  )
+}
+
+function DeleteCompany({ company, onDeleted }: { company: Company; onDeleted: () => void }) {
+  const { db, remove } = useData()
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
+  const reason = inUse(db, 'companies', company.id)
+  const confirm = () => {
+    remove('companies', company.id, `${company.code} ${company.name}`, 'Company')
+    toast.success(`${company.name} moved to the recycle bin.`)
+    onDeleted()
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button variant="ghost" size="sm" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} disabled={Boolean(reason)} onClick={() => setAsking(true)}>Delete company</Button>
+      {reason ? <span className="text-xs text-silver-600">Cannot be deleted. {reason}</span> : null}
+      <ConfirmDialog open={asking} title="Delete company?" message={`${company.name} will be moved to the recycle bin. You can restore it from Settings → Recycling.`} confirmLabel="Delete" onConfirm={confirm} onCancel={() => setAsking(false)} />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* One company's profile                                               */
+/* ------------------------------------------------------------------ */
+
+function CompanyForm({ company, onBack }: { company: Company; onBack: () => void }) {
   const { db, mutate } = useData()
-  const { user } = useAuth()
+  const { company: current } = useCompany()
+  const switchCompany = useSwitchCompany()
   const toast = useToast()
   const { canEdit } = useAccess()
-  const location = useLocation()
-  const base = useMemo(() => normalizeCompany(db.company), [db.company])
+  const base = useMemo(() => normalizeCompany(company), [company])
   const [form, setForm] = useState<Company>(base)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({})
   const [pendingDocs, setPendingDocs] = useState(false)
   const [pendingRegs, setPendingRegs] = useState(false)
-  const [pw, setPw] = useState({ current: '', next: '', confirm: '' })
-  const [pwError, setPwError] = useState('')
   const dirty = JSON.stringify(form) !== JSON.stringify(base)
-
-  useEffect(() => {
-    if (location.hash === '#owners') window.setTimeout(() => document.getElementById('owners')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 150)
-  }, [location.hash])
 
   /** Drop messages for a field (and anything under it) once it is edited. */
   const clear = (...prefixes: string[]) =>
@@ -111,6 +255,7 @@ export function ProfilePage() {
 
   const save = () => {
     const found = validateCompany(form)
+    if (!found.name && nameTaken(db.companies, form.name, form.id)) found.name = 'Another company already has this name.'
     if (pendingRegs) found.registrations = 'A renewed certificate is chosen but not saved. Click “Save new version” or Cancel.'
     if (pendingDocs) found.documents = 'A file is chosen but not added yet. Click “+ Add Document”, or clear the file.'
     const addrFound = validateAddress(address, COMPANY_ADDRESS_REQUIRED)
@@ -124,22 +269,11 @@ export function ProfilePage() {
     }
     const trimmedAddress = writeAddress(Object.fromEntries(Object.entries(address).map(([k, v]) => [k, v.trim()])) as unknown as AddressValue, COMPANY_ADDRESS)
     const clean = prepareCompany({ ...form, ...trimmedAddress })
-    mutate((d) => { d.company = clean }, { action: 'Updated', entity: 'company', detail: 'Company profile saved' })
+    mutate((d) => { d.companies = d.companies.map((c) => (c.id === clean.id ? clean : c)) }, { action: 'Updated', entity: 'companies', detail: `${clean.code} ${clean.name} profile saved`, companyId: clean.id })
     setForm(normalizeCompany(clean))
     toast.success('Company profile saved.')
   }
   const discard = () => { setForm(base); setErrors({}); setAddressErrors({}) }
-
-  const changePassword = () => {
-    if (!user) return
-    if (pw.current !== user.password) return setPwError('Current password is incorrect.')
-    if (pw.next.length < 6) return setPwError('New password must be at least 6 characters.')
-    if (pw.next !== pw.confirm) return setPwError('The new passwords do not match.')
-    mutate((d) => { const u = d.users.find((x) => x.id === user.id); if (u) u.password = pw.next }, { action: 'Updated', entity: 'users', detail: `${user.username} changed password` })
-    setPw({ current: '', next: '', confirm: '' })
-    setPwError('')
-    toast.success('Password changed.')
-  }
 
   const text = (key: 'name' | 'brand' | 'tagline', label: string, required = false, wide = false) => (
     <div className={wide ? 'sm:col-span-2 lg:col-span-1' : ''}>
@@ -151,8 +285,16 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="My Profile" eyebrow="Company Profile" icon={<Building2 className="h-5 w-5" />} description="Your company's identity. Registration, ownership, documents, contacts and address."
-        actions={canEdit ? <><Button variant="outline" disabled={!dirty} onClick={discard}>Discard</Button><Button icon={<Save className="h-4 w-4" />} disabled={!dirty} onClick={save}>Save changes</Button></> : undefined} />
+      <div>
+        <Button variant="ghost" size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={onBack}>All companies</Button>
+      </div>
+      <PageHeader title={company.name} eyebrow={`My Profile · ${company.code}${company.id === current.id ? ' · Active' : ''}`} icon={<Building2 className="h-5 w-5" />} description="Registration, ownership, documents, contacts and address."
+        actions={
+          <>
+            {company.id !== current.id ? <Button variant="outline" disabled={dirty} title={dirty ? 'Save or discard your changes first' : undefined} icon={<ArrowLeftRight className="h-4 w-4" />} onClick={() => switchCompany(company)}>Switch to this</Button> : null}
+            {canEdit ? <><Button variant="outline" disabled={!dirty} onClick={discard}>Discard</Button><Button icon={<Save className="h-4 w-4" />} disabled={!dirty} onClick={save}>Save changes</Button></> : null}
+          </>
+        } />
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-5 border-0 p-0">
 
         {/* ---------------- Identity ---------------- */}
@@ -172,7 +314,6 @@ export function ProfilePage() {
               <p className="flex items-center gap-2 text-sm font-semibold text-navy-900">
                 <Users className="h-4 w-4 text-silver-600" />
                 {single ? role.one : `${role.many} (${shownOwners.length})`}
-                <Link to="/company/owners" className="text-xs font-semibold text-sapphire-700 hover:underline">View in Owner Profile →</Link>
               </p>
               {!single && canEdit ? <Button type="button" size="sm" variant="outline" icon={<Plus className="h-4 w-4" />} onClick={() => setField('owners', [...owners, blankOwner(owners)])}>Add {role.one.toLowerCase()}</Button> : null}
             </div>
@@ -336,118 +477,8 @@ export function ProfilePage() {
         </FormSection>
       </fieldset>
 
-      <Card>
-        <CardHeader title="Change password" subtitle={`Signed in as ${user?.username}`} icon={<KeyRound className="h-4 w-4" />} accent="gold" />
-        <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <Field label="Current password"><Input type="password" value={pw.current} onChange={(e) => { setPw({ ...pw, current: e.target.value }); setPwError('') }} autoComplete="current-password" /></Field>
-          <Field label="New password" hint="At least 6 characters"><Input type="password" value={pw.next} onChange={(e) => { setPw({ ...pw, next: e.target.value }); setPwError('') }} autoComplete="new-password" /></Field>
-          <Field label="Confirm new password" error={pwError}><Input type="password" value={pw.confirm} onChange={(e) => { setPw({ ...pw, confirm: e.target.value }); setPwError('') }} autoComplete="new-password" invalid={Boolean(pwError)} /></Field>
-        </div>
-        <div className="mt-4 flex justify-end"><Button variant="outline" onClick={changePassword} disabled={!pw.current || !pw.next}>Update password</Button></div>
-      </Card>
+      {canEdit ? <DeleteCompany company={company} onDeleted={onBack} /> : null}
     </>
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Owner Profile                                                       */
-/* ------------------------------------------------------------------ */
-
-/** Read view of the owners kept on My Profile, so the two can never disagree. */
-export function OwnerProfilePage() {
-  const { db } = useData()
-  const { canEdit } = useAccess()
-  const navigate = useNavigate()
-  const company = normalizeCompany(db.company)
-  const type = company.companyType
-  const role = ownerRole(type)
-  const shareText = shareLabel(type)
-  const owners = (isSingleOwner(type) ? company.owners?.slice(0, 1) : company.owners)?.filter((o) => o.name.trim()) ?? []
-  const totalShare = Math.round(owners.reduce((sum, o) => sum + (o.share ?? 0), 0) * 100) / 100
-  const complete = owners.filter((o) => o.mobile && o.email).length
-  const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
-  const editOwners = () => navigate('/company/profile#owners')
-
-  const tiles: Array<{ label: string; value: ReactNode; note: string }> = [
-    { label: 'Company type', value: type || '—', note: type ? 'Set on My Profile → Identity' : 'Not chosen yet' },
-    { label: role.many, value: owners.length, note: owners.length === 1 ? `1 ${role.one.toLowerCase()} recorded` : `${owners.length} recorded` },
-    { label: shareText ? `Total ${shareText.replace(' %', '').toLowerCase()}` : 'Ownership', value: shareText ? `${totalShare}%` : '100%', note: shareText ? (totalShare === 100 ? 'Fully allocated' : `${Math.max(0, 100 - totalShare)}% not allocated`) : 'Proprietor owns everything' },
-    { label: 'Contact details', value: `${complete} of ${owners.length}`, note: complete === owners.length ? 'Mobile and email on file for all' : 'Some are missing mobile or email' },
-  ]
-
-  return (
-    <>
-      <PageHeader title="Owner Profile" eyebrow="Company Profile" icon={<UserRound className="h-5 w-5" />}
-        description={`The people who own and run ${company.name.replace(/\.+$/, '')}.${type ? ` A ${type} is run by its ${role.many.toLowerCase()}.` : ''}`}
-        actions={canEdit ? <Button icon={<Pencil className="h-4 w-4" />} onClick={editOwners}>Edit owners</Button> : undefined} />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {tiles.map((t) => (
-          <Card key={t.label} className="py-4">
-            <p className="text-[11px] font-bold tracking-[0.08em] text-silver-600 uppercase">{t.label}</p>
-            <p className="tnum mt-1 text-xl font-bold text-navy-900">{t.value}</p>
-            <p className="mt-0.5 text-xs text-silver-600">{t.note}</p>
-          </Card>
-        ))}
-      </div>
-
-      {owners.length === 0 ? (
-        <EmptyState icon={<UserRound className="h-5 w-5" />} title="No owners recorded yet" description="Choose the company type and add the proprietor, partners or directors under My Profile → Identity." />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {owners.map((o) => (
-            <Card key={o.id}>
-              <div className="flex items-start gap-3">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-linear-to-br from-[#f58a4e] to-[#d9622a] text-base font-bold text-white">{initials(o.name) || '?'}</span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-[15px] font-bold text-navy-900">{[o.salutation, o.name].filter(Boolean).join(' ')}</h3>
-                  <p className="mt-0.5 truncate text-sm text-silver-700">{o.designation || role.one}</p>
-                </div>
-                <Badge tone="info" className="shrink-0 font-mono">{o.code}</Badge>
-              </div>
-              {shareText ? (
-                <div className="mt-4">
-                  <div className="flex justify-between text-xs text-silver-600"><span>{shareText.replace(' %', '')}</span><span className="tnum font-semibold text-navy-900">{o.share !== undefined ? `${o.share}%` : '—'}</span></div>
-                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-silver-100"><div className="h-full rounded-full bg-linear-to-r from-[#f58a4e] to-[#d9622a]" style={{ width: `${Math.min(100, Math.max(0, o.share ?? 0))}%` }} /></div>
-                </div>
-              ) : null}
-              <div className="mt-4 flex flex-col gap-1.5 border-t border-silver-200 pt-3 text-sm">
-                {o.mobile ? <a href={`tel:${o.mobile.replace(/\s/g, '')}`} className="flex items-center gap-2 text-sapphire-700 hover:underline"><Phone className="h-4 w-4" /> {o.mobile}</a> : <span className="flex items-center gap-2 text-amber-700"><Phone className="h-4 w-4" /> Mobile not added</span>}
-                {o.email ? <a href={`mailto:${o.email}`} className="flex items-center gap-2 text-sapphire-700 hover:underline"><Mail className="h-4 w-4" /> {o.email}</a> : <span className="flex items-center gap-2 text-amber-700"><Mail className="h-4 w-4" /> Email not added</span>}
-              </div>
-            </Card>
-          ))}
-        </div>
-      )}
-
-      <Card>
-        <CardHeader title="How this page works" subtitle="Owners are entered once, on My Profile, and shown here" accent="sapphire" />
-        <div className="mt-4 grid gap-6 lg:grid-cols-2">
-          <ol className="flex flex-col gap-3 text-sm text-navy-800">
-            {[
-              <>On <strong>My Profile → Identity</strong>, choose the <strong>Company type</strong>.</>,
-              <>Add each owner there: name, designation, {shareText ? 'share %, ' : ''}mobile and email. Each gets a code (OWN-01, OWN-02 …).</>,
-              <>Click <strong>Save changes</strong>. This page updates by itself, so there is nothing to enter twice.</>,
-            ].map((step, i) => (
-              <li key={i} className="flex gap-3"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-sapphire-100 text-xs font-bold text-sapphire-700">{i + 1}</span><span>{step}</span></li>
-            ))}
-            {canEdit ? <li><Button variant="outline" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={editOwners}>Go to My Profile → Owners</Button></li> : null}
-          </ol>
-          <div className="overflow-hidden rounded-xl ring-1 ring-silver-200">
-            <table className="w-full text-sm">
-              <thead className="bg-silver-50 text-left text-[11px] font-bold tracking-[0.06em] text-silver-600 uppercase"><tr><th className="px-3 py-2">Company type</th><th className="px-3 py-2">Who is recorded</th></tr></thead>
-              <tbody className="divide-y divide-silver-200">
-                {OWNERSHIP_GUIDE.map((g) => (
-                  <tr key={g.type} className={cn(g.type === type && 'bg-sapphire-50')}>
-                    <td className="px-3 py-2 font-semibold text-navy-900">{g.type}{g.type === type ? <Badge tone="info" className="ml-2">Yours</Badge> : null}</td>
-                    <td className="px-3 py-2"><span className="font-medium text-navy-800">{g.who}</span><span className="block text-xs text-silver-600">{g.note}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </Card>
-    </>
-  )
-}

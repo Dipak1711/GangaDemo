@@ -16,6 +16,7 @@ export interface CodeFormat {
 
 /** Formats used across the app. Keep existing prefixes stable so saved codes keep counting on. */
 export const CODE_FORMATS = {
+  company: { prefix: 'CO', pad: 2 },
   branch: { prefix: 'BR', pad: 2 },
   owner: { prefix: 'OWN', pad: 2, separator: '-' },
 } satisfies Record<string, CodeFormat>

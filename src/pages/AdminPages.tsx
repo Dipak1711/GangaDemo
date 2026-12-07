@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Activity, Building, Check, Download, KeyRound, Lock, Plus, Save, Trash2, UserCog } from 'lucide-react'
+import { Activity, Download, KeyRound, Lock, Plus, Save, Trash2, UserCog } from 'lucide-react'
 import type { Access, Role } from '@/types'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
@@ -15,47 +15,28 @@ import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/co
 import { CrudPage, opts } from '@/components/Crud'
 import { ACCESS_GROUPS } from '@/lib/seed'
 import { inUse } from '@/lib/refs'
+import { visibleIn } from '@/lib/scope'
+import { useCompany } from '@/hooks/useCompany'
 import { cn, downloadCSV, formatDateTime, uid } from '@/lib/utils'
 import { ActiveBadge, strong, sub } from '@/pages/common'
-
-export function OrganizationsPage() {
-  return (
-    <CrudPage
-      collection="organizations" entity="Company profile" title="Company Profiles" icon={<Building className="h-5 w-5" />} eyebrow="Admin / Security" description="Organisations that can be switched between from the top bar."
-      blank={() => ({ id: uid('org'), name: '', gstin: '', city: '', state: 'Gujarat', status: 'Active' })}
-      columns={[
-        { key: 'name', label: 'Company', render: (r) => strong(r.name) }, { key: 'gstin', label: 'GSTIN', hideBelow: 'md', render: (r) => <span className="font-mono text-xs">{r.gstin || '—'}</span>, text: (r) => r.gstin },
-        { key: 'city', label: 'Location', render: (r) => `${r.city}${r.state ? `, ${r.state}` : ''}`, text: (r) => r.city },
-        { key: 'users', label: 'Users', align: 'right', render: (r, db) => db.users.filter((u) => u.orgId === r.id).length },
-        { key: 'status', label: 'Status', render: (r) => <ActiveBadge status={r.status} />, text: (r) => r.status },
-      ]}
-      fields={[
-        { key: 'name', label: 'Company name', required: true, full: true }, { key: 'gstin', label: 'GSTIN' }, { key: 'city', label: 'City', required: true }, { key: 'state', label: 'State' },
-        { key: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'Active', label: 'Active' }, { value: 'Inactive', label: 'Inactive' }] },
-      ]}
-      validate={(d) => (d.gstin && !/^[0-9A-Z]{15}$/i.test(String(d.gstin).trim()) ? { gstin: 'GSTIN must be 15 letters/digits.' } : {})}
-      modalSize="md"
-    />
-  )
-}
 
 export function UsersPage() {
   const { user } = useAuth()
   return (
     <CrudPage
-      collection="users" entity="User" title="User Assignments" icon={<UserCog className="h-5 w-5" />} eyebrow="Admin / Security" description="Who can sign in, which company they work in, and the role that decides what they can see and change."
-      blank={(db) => ({ id: uid('u'), username: '', password: '', name: '', roleId: db.roles[1]?.id ?? '', email: '', status: 'Active', orgId: db.organizations[0]?.id ?? '' })}
+      collection="users" entity="User" title="User Assignments" icon={<UserCog className="h-5 w-5" />} eyebrow="Admin / Security" description="Who can sign in, which company they are working in, and the role that decides what they can see and change."
+      blank={(db) => ({ id: uid('u'), username: '', password: '', name: '', roleId: db.roles[1]?.id ?? '', email: '', status: 'Active', companyId: db.companies[0]?.id ?? '' })}
       columns={[
         { key: 'name', label: 'User', render: (r) => <>{strong(r.name)}{sub(r.email)}</>, text: (r) => r.name },
         { key: 'username', label: 'Username', render: (r) => <span className="font-mono text-xs font-semibold">{r.username}</span> },
         { key: 'roleId', label: 'Role', render: (r, db) => <Badge tone="purple">{db.roles.find((x) => x.id === r.roleId)?.name ?? '—'}</Badge>, text: (r, db) => db.roles.find((x) => x.id === r.roleId)?.name ?? '' },
-        { key: 'orgId', label: 'Company', hideBelow: 'md', render: (r, db) => db.organizations.find((o) => o.id === r.orgId)?.name ?? '—', text: (r, db) => db.organizations.find((o) => o.id === r.orgId)?.name ?? '' },
+        { key: 'companyId', label: 'Current company', hideBelow: 'md', render: (r, db) => db.companies.find((c) => c.id === r.companyId)?.name ?? '—', text: (r, db) => db.companies.find((c) => c.id === r.companyId)?.name ?? '' },
         { key: 'status', label: 'Status', render: (r) => <ActiveBadge status={r.status} />, text: (r) => r.status },
       ]}
       fields={[
         { key: 'name', label: 'Full name', required: true }, { key: 'username', label: 'Username', required: true }, { key: 'password', label: 'Password', type: 'password', required: true, hint: 'At least 6 characters' },
         { key: 'email', label: 'Email', type: 'email' }, { key: 'roleId', label: 'Role', type: 'select', required: true, options: (db) => opts(db.roles) },
-        { key: 'orgId', label: 'Company', type: 'select', required: true, options: (db) => opts(db.organizations) },
+        { key: 'companyId', label: 'Current company', type: 'select', required: true, options: (db) => opts(db.companies), hint: 'They start here and can switch from the top bar' },
         { key: 'status', label: 'Status', type: 'select', required: true, options: [{ value: 'Active', label: 'Active' }, { value: 'Disabled', label: 'Disabled' }] },
       ]}
       validate={(d, db) => {
@@ -178,19 +159,21 @@ export function RolesPage() {
 
 export function ActivityPage() {
   const { db } = useData()
+  const { company } = useCompany()
+  const entries = db.activity.filter((a) => visibleIn(db, company.id, a))
   const [query, setQuery] = useState('')
   const [user, setUser] = useState('')
   const [action, setAction] = useState('')
   const [page, setPage] = useState(1)
   const size = 15
-  const users = [...new Set(db.activity.map((a) => a.user))]
-  const rows = db.activity.filter((a) => (!user || a.user === user) && (!action || a.action === action) && (!query || `${a.entity} ${a.detail} ${a.user}`.toLowerCase().includes(query.toLowerCase())))
+  const users = [...new Set(entries.map((a) => a.user))]
+  const rows = entries.filter((a) => (!user || a.user === user) && (!action || a.action === action) && (!query || `${a.entity} ${a.detail} ${a.user}`.toLowerCase().includes(query.toLowerCase())))
   const pages = Math.max(1, Math.ceil(rows.length / size))
   const p = Math.min(page, pages)
   const tone = (a: string) => (a === 'Created' ? 'success' : a === 'Deleted' ? 'danger' : a === 'Updated' ? 'info' : a === 'Restored' ? 'purple' : 'neutral') as 'success' | 'danger' | 'info' | 'purple' | 'neutral'
   return (
     <>
-      <PageHeader title="Activity Log" eyebrow="Admin / Security" icon={<Activity className="h-5 w-5" />} description="An audit trail of who created, changed, deleted or restored records and when they signed in."
+      <PageHeader title="Activity Log" eyebrow="Admin / Security" icon={<Activity className="h-5 w-5" />} description={`Who changed what in ${company.name}, along with sign-ins and changes common to all companies.`}
         actions={<Button variant="outline" icon={<Download className="h-4 w-4" />} onClick={() => downloadCSV('activity-log.csv', ['When', 'User', 'Action', 'Entity', 'Detail'], rows.map((a) => [a.at, a.user, a.action, a.entity, a.detail]))}>Export</Button>} />
       <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1) }} placeholder="Search activity…" className="w-full sm:w-72" />
@@ -210,45 +193,6 @@ export function ActivityPage() {
           <div className="flex gap-1"><Button size="sm" variant="outline" disabled={p <= 1} onClick={() => setPage(p - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={p >= pages} onClick={() => setPage(p + 1)}>Next</Button></div>
         </div>
       </TableShell>
-    </>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Switch profile                                                      */
-/* ------------------------------------------------------------------ */
-
-export function SwitchProfilePage() {
-  const { db, mutate } = useData()
-  const { user } = useAuth()
-  const toast = useToast()
-  const switchTo = (orgId: string, name: string) => {
-    if (!user) return
-    mutate((d) => { const u = d.users.find((x) => x.id === user.id); if (u) u.orgId = orgId }, { action: 'Updated', entity: 'users', detail: `${user.username} switched to ${name}` })
-    toast.success(`Now working in ${name}.`)
-  }
-  return (
-    <>
-      <PageHeader title="Switch Profile" eyebrow="Admin / Security" icon={<Lock className="h-5 w-5" />} description="Choose which company you are working in. The company name shows in the top bar and on your activity." />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {db.organizations.map((o) => {
-          const active = user?.orgId === o.id
-          return (
-            <Card key={o.id} variant={active ? 'raised' : 'default'} className={cn(active && 'ring-2 ring-sapphire-500')}>
-              <div className="flex items-start gap-3">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sapphire-50 text-sapphire-700 ring-1 ring-sapphire-200"><Building className="h-5 w-5" /></span>
-                <div className="min-w-0 flex-1"><h3 className="text-[15px] font-bold text-navy-900">{o.name}</h3><p className="mt-0.5 text-xs text-silver-600">{o.city}, {o.state}</p><p className="mt-1 font-mono text-xs text-silver-600">{o.gstin || 'No GSTIN'}</p></div>
-                {active ? <Badge tone="success" dot>Active</Badge> : null}
-              </div>
-              <div className="mt-4 flex justify-between">
-                <ActiveBadge status={o.status} />
-                <Button size="sm" variant={active ? 'outline' : 'primary'} disabled={active || o.status !== 'Active'} icon={active ? <Check className="h-4 w-4" /> : undefined} onClick={() => switchTo(o.id, o.name)}>{active ? 'Current' : 'Switch to this'}</Button>
-              </div>
-            </Card>
-          )
-        })}
-      </div>
-      <p className="text-xs text-silver-600">In this demo all companies share the same sample data; switching changes the active profile only.</p>
     </>
   )
 }

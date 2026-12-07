@@ -15,6 +15,8 @@ import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/co
 import { NAV_ITEMS, SECTIONS } from '@/config/nav'
 import { formatDateTime, formatNumber } from '@/lib/utils'
 import { strong } from '@/pages/common'
+import { visibleIn } from '@/lib/scope'
+import { useCompany } from '@/hooks/useCompany'
 
 /* ------------------------------------------------------------------ */
 /* ERP configuration                                                   */
@@ -24,21 +26,21 @@ export function ConfigPage() {
   const { db, mutate } = useData()
   const toast = useToast()
   const { canEdit } = useAccess()
-  const [fy, setFy] = useState(db.company.financialYearStart)
+  const [fy, setFy] = useState(db.financialYearStart)
   const saveFy = () => {
     if (!fy) return toast.error('Choose the financial year start date.')
-    mutate((d) => { d.company.financialYearStart = fy }, { action: 'Updated', entity: 'config', detail: `Financial year starts ${fy}` })
+    mutate((d) => { d.financialYearStart = fy }, { action: 'Updated', entity: 'config', detail: `Financial year starts ${fy}` })
     toast.success('Financial year updated.')
   }
   return (
     <>
       <PageHeader title="ERP Configuration" eyebrow="Settings" icon={<Settings2 className="h-5 w-5" />} description="Financial year and currency." />
       <Card>
-        <CardHeader title="Financial year" subtitle="The date your accounting year begins." accent="sapphire" />
+        <CardHeader title="Financial year" subtitle="The date your accounting year begins. Common to all companies." accent="sapphire" />
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <Field label="Financial year starts"><Input type="date" value={fy} onChange={(e) => setFy(e.target.value)} disabled={!canEdit} className="w-52" /></Field>
           <Field label="Currency"><Input value="INR — Indian Rupee (₹)" readOnly className="w-56" /></Field>
-          {canEdit ? <Button icon={<Save className="h-4 w-4" />} onClick={saveFy} disabled={fy === db.company.financialYearStart}>Save</Button> : null}
+          {canEdit ? <Button icon={<Save className="h-4 w-4" />} onClick={saveFy} disabled={fy === db.financialYearStart}>Save</Button> : null}
         </div>
       </Card>
     </>
@@ -57,7 +59,7 @@ export function DataPage() {
   const [confirm, setConfirm] = useState(false)
 
   const counts = useMemo(() => [
-    ['Branches', db.branches.length], ['Departments', db.departments.length], ['Designations', db.designations.length], ['Company profiles', db.organizations.length],
+    ['Companies', db.companies.length], ['Branches', db.branches.length], ['Departments', db.departments.length], ['Designations', db.designations.length],
     ['Users', db.users.length], ['Roles', db.roles.length], ['Recycle bin', db.trash.length], ['Activity entries', db.activity.length],
   ] as Array<[string, number]>, [db])
   const size = useMemo(() => `${(new Blob([JSON.stringify(db)]).size / 1024).toFixed(0)} KB`, [db])
@@ -130,16 +132,18 @@ export function RecyclePage() {
   const { canEdit } = useAccess()
   const [confirmAll, setConfirmAll] = useState(false)
   const [query, setQuery] = useState('')
-  const rows = db.trash.filter((t) => !query || `${t.label} ${t.collection} ${t.deletedBy}`.toLowerCase().includes(query.toLowerCase()))
+  const { company } = useCompany()
+  const entries = db.trash.filter((t) => visibleIn(db, company.id, t))
+  const rows = entries.filter((t) => !query || `${t.label} ${t.collection} ${t.deletedBy}`.toLowerCase().includes(query.toLowerCase()))
   const onRestore = (id: string, label: string) => {
-    const ok = restore(id)
-    if (ok) toast.success(`“${label}” restored.`)
-    else toast.error('Could not restore this record.')
+    const problem = restore(id)
+    if (problem) toast.error(problem)
+    else toast.success(`“${label}” restored.`)
   }
   return (
     <>
-      <PageHeader title="Recycling" eyebrow="Settings" icon={<Recycle className="h-5 w-5" />} description="Deleted records wait here. Restore one to put it back exactly as it was, or remove it for good."
-        actions={canEdit && db.trash.length ? <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmAll(true)}>Empty recycle bin</Button> : undefined} />
+      <PageHeader title="Recycling" eyebrow="Settings" icon={<Recycle className="h-5 w-5" />} description={`Deleted records of ${company.name}, and common ones, wait here. Restore one to put it back, or remove it for good.`}
+        actions={canEdit && entries.length ? <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmAll(true)}>Empty recycle bin</Button> : undefined} />
       <SearchInput value={query} onChange={setQuery} placeholder="Search deleted records…" className="w-full sm:w-80" />
       <TableShell>
         <Table className="min-w-[720px]">
@@ -150,7 +154,7 @@ export function RecyclePage() {
           ))}</TBody>
         </Table>
       </TableShell>
-      <ConfirmDialog open={confirmAll} title="Empty recycle bin?" message={`${db.trash.length} record(s) will be removed permanently.`} confirmLabel="Empty bin" onConfirm={() => { db.trash.forEach((t) => purge(t.id)); setConfirmAll(false); toast.success('Recycle bin emptied.') }} onCancel={() => setConfirmAll(false)} />
+      <ConfirmDialog open={confirmAll} title="Empty recycle bin?" message={`${entries.length} record(s) will be removed permanently.`} confirmLabel="Empty bin" onConfirm={() => { entries.forEach((t) => purge(t.id)); setConfirmAll(false); toast.success('Recycle bin emptied.') }} onCancel={() => setConfirmAll(false)} />
     </>
   )
 }

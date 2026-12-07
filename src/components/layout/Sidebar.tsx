@@ -4,12 +4,16 @@ import { ChevronDown, X } from 'lucide-react'
 import { NAV_ITEMS, SECTIONS } from '@/config/nav'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
+import { useCompany } from '@/hooks/useCompany'
+import { visibleIn } from '@/lib/scope'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { cn } from '@/lib/utils'
 
 export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean; onClose: () => void }) {
   const { db } = useData()
   const { accessFor } = useAuth()
+  const { company } = useCompany()
+  const brand = company.brand || company.name
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {}
     SECTIONS.forEach((s) => {
@@ -18,7 +22,7 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
     return initial
   })
 
-  const counts = useMemo<Record<string, number>>(() => ({ '/settings/recycle': db.trash.length }), [db])
+  const counts = useMemo<Record<string, number>>(() => ({ '/settings/recycle': db.trash.filter((t) => visibleIn(db, company.id, t)).length }), [db, company.id])
 
   return (
     <>
@@ -38,10 +42,10 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
       >
         <div className={cn('flex items-center gap-3.5 px-5 py-5', mini && 'lg:justify-center lg:px-0')}>
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-linear-to-br from-[#f58a4e] via-[#ed7333] to-[#d9622a] text-[17px] font-black text-white shadow-[0_10px_24px_-8px_rgba(237,115,51,0.65)] ring-1 ring-inset ring-white/40">
-            G
+            {brand.charAt(0).toUpperCase()}
           </span>
           <div className={cn('min-w-0 flex-1', mini && 'lg:hidden')}>
-            <p className="truncate text-[17px] leading-tight font-extrabold tracking-[-0.02em] text-navy-900">{db.company.brand}</p>
+            <p className="truncate text-[17px] leading-tight font-extrabold tracking-[-0.02em] text-navy-900">{brand}</p>
             <p className="mt-0.5 truncate text-[10.5px] font-semibold tracking-[0.2em] text-gold-600 uppercase">ERP Suite</p>
           </div>
           <button

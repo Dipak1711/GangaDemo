@@ -1,5 +1,7 @@
 import type { Database } from '@/types'
 import { createSeedDatabase, DB_VERSION } from '@/lib/seed'
+import { blankCompany } from '@/lib/company'
+import { CODE_FORMATS, formatCode } from '@/lib/codeGenerator'
 
 export const STORAGE_KEY = 'ganga_erp_db'
 export const SESSION_KEY = 'ganga_erp_session'
@@ -38,8 +40,45 @@ function fillSampleBranchDetails(db: Database, seed: Database): void {
   }
 }
 
+type Loose = Record<string, any>
+
+/**
+ * Data saved when there was one company profile (`company`) plus a basic list of
+ * `organizations`. The profile becomes the first company and keeps every branch;
+ * the other organisations become companies of their own.
+ */
+function upgradeSingleCompany(saved: Loose): Loose {
+  if (saved.companies || !saved.company) return saved
+  const { company, organizations = [], ...rest } = saved
+  const { financialYearStart, ...profile } = company as Loose
+  const main = (organizations as Loose[]).find((o) => o.name === profile.name) ?? organizations[0]
+  const mainId: string = main?.id ?? 'org1'
+  const companies = [
+    blankCompany({ ...(profile as { name: string }), id: mainId, code: formatCode(1, CODE_FORMATS.company) }),
+    ...(organizations as Loose[])
+      .filter((o) => o !== main)
+      .map((o, i) => blankCompany({ id: o.id, code: formatCode(i + 2, CODE_FORMATS.company), name: o.name, gstin: o.gstin ?? '', city: o.city ?? '', state: o.state ?? '' })),
+  ]
+  const toUser = ({ orgId, ...user }: Loose) => ({ ...user, companyId: companies.some((c) => c.id === orgId) ? orgId : mainId })
+  const toBranch = (branch: Loose) => ({ ...branch, companyId: branch.companyId ?? mainId })
+  return {
+    ...rest,
+    companies,
+    financialYearStart,
+    users: rest.users?.map(toUser),
+    branches: rest.branches?.map(toBranch),
+    trash: rest.trash?.map((entry: Loose) => {
+      if (entry.collection === 'users') return { ...entry, record: toUser(entry.record) }
+      if (entry.collection === 'branches') return { ...entry, companyId: mainId, record: toBranch(entry.record) }
+      if (entry.collection === 'departments' || entry.collection === 'designations') return { ...entry, companyId: mainId }
+      return entry
+    }),
+  }
+}
+
 /** Fill any collection missing from an older / partial payload with seed defaults; unknown ones are dropped. */
-export function mergeWithDefaults(parsed: Partial<Database>): Database {
+export function mergeWithDefaults(saved: Partial<Database>): Database {
+  const parsed = upgradeSingleCompany(saved as Loose) as Partial<Database>
   const seed = createSeedDatabase()
   const merged = { ...seed } as Record<string, unknown>
   for (const key of Object.keys(seed) as Array<keyof Database>) {
@@ -55,11 +94,8 @@ export function mergeWithDefaults(parsed: Partial<Database>): Database {
   }
   const out = merged as unknown as Database
   out.version = DB_VERSION
-  if (parsed.company) {
-    for (const key of ['owners', 'contacts', 'registrations', 'documents', 'socialLinks'] as const) {
-      if (!(key in parsed.company)) delete out.company[key]
-    }
-  }
+  // The app always needs a company to work in.
+  if (out.companies.length === 0) out.companies = seed.companies
   // Recycle-bin entries of modules that no longer exist could never be restored.
   out.trash = out.trash.filter((entry) => Array.isArray(merged[entry.collection]))
   fillSampleBranchDetails(out, seed)

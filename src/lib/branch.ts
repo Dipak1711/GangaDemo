@@ -1,4 +1,4 @@
-import type { Branch, BranchContact, Database } from '@/types'
+import type { Branch, BranchContact } from '@/types'
 import type { AddressKeyMap, AddressPart } from '@/components/common/CascadingAddressFields'
 import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 import { uid } from '@/lib/utils'
@@ -9,10 +9,10 @@ export const BRANCH_ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city
 
 export const blankBranchContact = (): BranchContact => ({ id: uid('bc'), name: '', mobile: '', whatsapp: '', email: '' })
 
-/** A new branch with the next free Branch ID. */
-export function blankBranch(db: Database): Branch {
+/** A new branch of a company, with that company's next free Branch ID. */
+export function blankBranch(companyId: string, siblings: Branch[]): Branch {
   return {
-    id: uid('br'), code: nextCode(db.branches.map((b) => b.code), CODE_FORMATS.branch), name: '', status: 'Open', description: '',
+    id: uid('br'), companyId, code: nextCode(siblings.map((b) => b.code), CODE_FORMATS.branch), name: '', status: 'Open', description: '',
     contact: '', telephone: '', fax: '', contacts: [blankBranchContact()], documents: [],
     country: 'India', state: 'Gujarat', district: '', taluka: '', city: '', pin: '', address: '', address2: '',
   }

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronDown, Command, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, Building } from 'lucide-react'
+import { Check, ChevronDown, Command, KeyRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, Building } from 'lucide-react'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { useClickOutside, useTheme } from '@/hooks'
 import { NAV_ITEMS } from '@/config/nav'
 import { cn, nameOf } from '@/lib/utils'
+import { useCompany, useSwitchCompany } from '@/hooks/useCompany'
+import { ChangePasswordDialog } from '@/components/common/ChangePasswordDialog'
 
 interface SearchResult {
   id: string
@@ -28,8 +30,13 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
 
   const searchRef = useClickOutside<HTMLDivElement>(() => setSearchOpen(false))
   const menuRef = useClickOutside<HTMLDivElement>(() => setMenuOpen(false))
+  const [companyOpen, setCompanyOpen] = useState(false)
+  const companyRef = useClickOutside<HTMLDivElement>(() => setCompanyOpen(false))
+  const [passwordOpen, setPasswordOpen] = useState(false)
+  const { company, branches, departments, designations } = useCompany()
+  const switchCompany = useSwitchCompany()
+  const maySwitch = accessFor('company') !== 'none'
 
-  const org = db.organizations.find((o) => o.id === user?.orgId) ?? db.organizations[0]
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -46,13 +53,14 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
   const index = useMemo<SearchResult[]>(() => {
     const out: SearchResult[] = NAV_ITEMS.filter((n) => accessFor(n.access) !== 'none').map((n) => ({ id: n.to, label: n.label, sub: n.description, to: n.to, group: 'Screen' }))
     if (accessFor('company') !== 'none') {
-      db.branches.forEach((b) => out.push({ id: b.id, label: b.name, sub: [b.code, b.city].filter(Boolean).join(' · '), to: '/company/branches', group: 'Branch' }))
-      db.departments.forEach((d) => out.push({ id: d.id, label: d.name, sub: nameOf(db.branches, d.branchId), to: '/company/departments', group: 'Department' }))
-      db.designations.forEach((d) => out.push({ id: d.id, label: d.name, sub: [d.person, nameOf(db.departments, d.departmentId)].filter(Boolean).join(' · '), to: '/company/designations', group: 'Designation' }))
+      db.companies.forEach((c) => out.push({ id: c.id, label: c.name, sub: [c.code, c.city].filter(Boolean).join(' · '), to: `/company/profile?id=${c.id}`, group: 'Company' }))
+      branches.forEach((b) => out.push({ id: b.id, label: b.name, sub: [b.code, b.city].filter(Boolean).join(' · '), to: '/company/branches', group: 'Branch' }))
+      departments.forEach((d) => out.push({ id: d.id, label: d.name, sub: nameOf(branches, d.branchId), to: '/company/departments', group: 'Department' }))
+      designations.forEach((d) => out.push({ id: d.id, label: d.name, sub: [d.person, nameOf(departments, d.departmentId)].filter(Boolean).join(' · '), to: '/company/designations', group: 'Designation' }))
     }
     if (accessFor('admin') !== 'none') db.users.forEach((u) => out.push({ id: u.id, label: u.name, sub: u.username, to: '/admin/users', group: 'User' }))
     return out
-  }, [db, accessFor])
+  }, [db, accessFor, branches, departments, designations])
 
   const results = useMemo(() => {
     const term = query.trim().toLowerCase()
@@ -116,7 +124,7 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
           aria-expanded={searchOpen && Boolean(query.trim())}
           aria-controls="topbar-search-results"
           aria-autocomplete="list"
-          aria-label="Search screens, branches, departments and users"
+          aria-label="Search screens, companies, branches, departments and users"
           onChange={(e) => {
             setQuery(e.target.value)
             setSearchOpen(true)
@@ -159,16 +167,48 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
       </div>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        {org ? (
-          <Link
-            to="/admin/switch"
-            className="hidden items-center gap-2 rounded-full border border-silver-200 bg-surface px-3 py-2 text-[12px] font-semibold text-navy-700 shadow-flat transition-colors hover:bg-silver-50 xl:flex"
-            title="Switch company profile"
+        <div ref={companyRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setCompanyOpen((v) => !v)}
+            disabled={!maySwitch}
+            aria-expanded={companyOpen}
+            aria-label={`Current company: ${company.name}`}
+            title={maySwitch ? 'Switch company' : company.name}
+            className="pressable flex h-10 items-center gap-2 rounded-full border border-silver-200 bg-surface px-3 text-[12px] font-semibold text-navy-700 shadow-flat transition-colors enabled:hover:bg-silver-50"
           >
-            <Building className="h-4 w-4 text-sapphire-600" />
-            <span className="max-w-[170px] truncate">{org.name}</span>
-          </Link>
-        ) : null}
+            <Building className="h-4 w-4 shrink-0 text-sapphire-600" />
+            <span className="hidden max-w-[190px] truncate md:inline">{company.name}</span>
+            {maySwitch ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-silver-500" /> : null}
+          </button>
+          {companyOpen ? (
+            <div className="animate-pop-in absolute right-0 top-12 z-30 w-[min(300px,calc(100vw-2rem))] origin-top-right overflow-hidden rounded-xl bg-surface shadow-panel">
+              <p className="border-b border-silver-100 bg-silver-50/70 px-4 py-3 text-[13px] font-bold text-navy-900">Switch company</p>
+              <ul className="max-h-72 overflow-y-auto">
+                {db.companies.map((c) => {
+                  const current = c.id === company.id
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        aria-current={current}
+                        onClick={() => { setCompanyOpen(false); if (!current) switchCompany(c) }}
+                        className={cn('flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-silver-50', current && 'bg-sapphire-50')}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13px] font-medium text-navy-900">{c.name}</span>
+                          <span className="block truncate text-xs text-silver-600">{[c.code, c.city].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        {current ? <Check className="h-4 w-4 shrink-0 text-sapphire-700" /> : null}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              <Link to="/company/profile" onClick={() => setCompanyOpen(false)} className="block border-t border-silver-100 px-4 py-2.5 text-center text-xs font-bold text-blue-700 hover:bg-silver-50">Manage companies</Link>
+            </div>
+          ) : null}
+        </div>
 
         <button
           type="button"
@@ -200,8 +240,13 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
                 <p className="truncate text-[13px] font-bold text-navy-900">{user?.name}</p>
                 <p className="truncate text-xs text-silver-600">{user?.email}</p>
               </div>
-              <Link to="/company/profile" onClick={() => setMenuOpen(false)} className="block px-4 py-2.5 text-[13px] font-medium text-navy-800 hover:bg-silver-50">Company profile</Link>
-              <Link to="/admin/switch" onClick={() => setMenuOpen(false)} className="block px-4 py-2.5 text-[13px] font-medium text-navy-800 hover:bg-silver-50">Switch profile</Link>
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); setPasswordOpen(true) }}
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-medium text-navy-800 hover:bg-silver-50"
+              >
+                <KeyRound className="h-4 w-4" /> Change password
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -216,6 +261,7 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
           ) : null}
         </div>
       </div>
+      <ChangePasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </header>
   )
 }

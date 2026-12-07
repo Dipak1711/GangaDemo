@@ -4,6 +4,7 @@ import type { Branch, BranchContact } from '@/types'
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/store/ToastContext'
 import { useAccess } from '@/hooks/useAccess'
+import { useCompany } from '@/hooks/useCompany'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
@@ -75,6 +76,7 @@ function BranchCard({ branch, departments, onOpen }: { branch: Branch; departmen
 
 function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boolean; onClose: () => void }) {
   const { db, upsert, remove } = useData()
+  const { branches } = useCompany()
   const toast = useToast()
   const { canEdit } = useAccess()
   const [draft, setDraft] = useState<Branch>(() => normalizeBranch(initial))
@@ -97,7 +99,7 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
   const usage = inUse(db, 'branches', draft.id)
 
   const save = () => {
-    const found = validateBranch(draft, db.branches)
+    const found = validateBranch(draft, branches)
     if (pendingDocs) found.documents = 'A file is chosen but not added yet. Click “+ Add Document”, or clear the file.'
     const addrFound = validateAddress(address, BRANCH_ADDRESS_REQUIRED)
     if (Object.keys(found).length || Object.keys(addrFound).length) {
@@ -110,7 +112,7 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
     }
     let record = prepareBranch(draft)
     // Another branch may have taken this ID meanwhile; a new branch simply takes the next free one.
-    if (isNew && db.branches.some((b) => b.code === record.code)) record = { ...record, code: nextCode(db.branches.map((b) => b.code), CODE_FORMATS.branch) }
+    if (isNew && branches.some((b) => b.code === record.code)) record = { ...record, code: nextCode(branches.map((b) => b.code), CODE_FORMATS.branch) }
     upsert('branches', record, `${record.code} ${record.name}`)
     toast.success(isNew ? `Branch ${record.code} added.` : `${record.name} saved.`)
     onClose()
@@ -237,6 +239,7 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
 
 export function BranchesPage() {
   const { db } = useData()
+  const { company, branches } = useCompany()
   const { canEdit } = useAccess()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>('All')
@@ -248,7 +251,7 @@ export function BranchesPage() {
     return dept
   }, [db.departments])
 
-  const shown = db.branches
+  const shown = [...branches]
     .filter((b) => status === 'All' || b.status === status)
     .filter((b) => {
       if (!query.trim()) return true
@@ -257,19 +260,19 @@ export function BranchesPage() {
     })
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
 
-  const openCount = db.branches.filter((b) => b.status === 'Open').length
-  const people = db.branches.reduce((sum, b) => sum + (b.contacts?.length ?? 0), 0)
-  const addBranch = () => setEditing({ branch: blankBranch(db), isNew: true })
+  const openCount = branches.filter((b) => b.status === 'Open').length
+  const people = branches.reduce((sum, b) => sum + (b.contacts?.length ?? 0), 0)
+  const addBranch = () => setEditing({ branch: blankBranch(company.id, branches), isNew: true })
 
   return (
     <>
-      <PageHeader title="Branches" eyebrow="Company Profile" icon={<Store className="h-5 w-5" />} description="Offices, works and depots of the company. Click a branch to see or change its details."
+      <PageHeader title="Branches" eyebrow="Company Profile" icon={<Store className="h-5 w-5" />} description={`Offices, works and depots of ${company.name}. Click a branch to see or change its details.`}
         actions={canEdit ? <Button icon={<Plus className="h-4 w-4" />} onClick={addBranch}>Add Branch</Button> : undefined} />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label="Total branches" value={db.branches.length} numericValue={db.branches.length} icon={<Building className="h-5 w-5" />} tone="sapphire" />
+        <StatCard label="Total branches" value={branches.length} numericValue={branches.length} icon={<Building className="h-5 w-5" />} tone="sapphire" />
         <StatCard label="Open" value={openCount} numericValue={openCount} icon={<CheckCircle2 className="h-5 w-5" />} tone="emerald" />
-        <StatCard label="Closed" value={db.branches.length - openCount} numericValue={db.branches.length - openCount} icon={<XCircle className="h-5 w-5" />} tone="violet" />
+        <StatCard label="Closed" value={branches.length - openCount} numericValue={branches.length - openCount} icon={<XCircle className="h-5 w-5" />} tone="violet" />
         <StatCard label="Contact persons" value={people} numericValue={people} icon={<Users className="h-5 w-5" />} tone="cyan" />
       </div>
 
@@ -280,10 +283,10 @@ export function BranchesPage() {
             <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)} className={cn('rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors', status === s ? 'bg-surface text-navy-900 shadow-flat' : 'text-silver-600 hover:text-navy-900')}>{s}</button>
           ))}
         </div>
-        <span className="tnum ml-auto text-xs font-medium text-silver-600">{shown.length} of {db.branches.length} branches</span>
+        <span className="tnum ml-auto text-xs font-medium text-silver-600">{shown.length} of {branches.length} branches</span>
       </div>
 
-      {shown.length === 0 && db.branches.length > 0 ? (
+      {shown.length === 0 && branches.length > 0 ? (
         <EmptyState icon={<Store className="h-5 w-5" />} title="No branches match" description="Try another search or status filter." />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -294,7 +297,7 @@ export function BranchesPage() {
             <button type="button" onClick={addBranch} className="flex min-h-[248px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-silver-300 text-silver-600 transition-colors hover:border-[#ed7333] hover:bg-[#ed7333]/5 hover:text-[#c4531c]">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-silver-100"><Plus className="h-5 w-5" /></span>
               <span className="text-sm font-semibold">Add Branch</span>
-              <span className="text-xs">Next ID: {nextCode(db.branches.map((b) => b.code), CODE_FORMATS.branch)}</span>
+              <span className="text-xs">Next ID: {nextCode(branches.map((b) => b.code), CODE_FORMATS.branch)}</span>
             </button>
           ) : null}
         </div>

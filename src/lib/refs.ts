@@ -7,7 +7,10 @@ const CHECKS: Record<string, Check[]> = {
   branches: [{ label: 'departments or designations', test: (db, id) => db.departments.some((d) => d.branchId === id) || db.designations.some((d) => d.branchId === id) }],
   departments: [{ label: 'designations', test: (db, id) => db.designations.some((d) => d.departmentId === id) }],
   roles: [{ label: 'users', test: (db, id) => db.users.some((u) => u.roleId === id) }],
-  organizations: [{ label: 'users', test: (db, id) => db.users.some((u) => u.orgId === id) }],
+  companies: [
+    { label: 'branches', test: (db, id) => db.branches.some((b) => b.companyId === id) },
+    { label: 'users who are working in it', test: (db, id) => db.users.some((u) => u.companyId === id) },
+  ],
 }
 
 /** A human reason the record cannot be deleted, or null when it is free to go. */
