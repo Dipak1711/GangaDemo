@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Building, CheckCircle2, FileText, MapPin, Phone, Plus, Save, Store, Trash2, UserRound, Users, XCircle } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Building, CheckCircle2, FileText, MapPin, Phone, Plus, Save, Store, Trash2, UserRound, Users, XCircle } from 'lucide-react'
 import type { Branch, BranchContact } from '@/types'
 import { useData } from '@/store/DataContext'
 import { useToast } from '@/store/ToastContext'
@@ -11,15 +12,14 @@ import { Card } from '@/components/ui/Card'
 import { Field, Input, Select, Textarea } from '@/components/ui/Form'
 import { FormSection } from '@/components/ui/FormSection'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
-import { Modal } from '@/components/ui/Modal'
+import { FormActions } from '@/components/common/FormActions'
 import { StatCard } from '@/components/ui/StatCard'
 import { CascadingAddressFields, readAddress, validateAddress, writeAddress, type AddressErrors, type AddressPart, type AddressValue } from '@/components/common/CascadingAddressFields'
 import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
-import { revealFirstError } from '@/components/Crud'
 import { blankBranch, blankBranchContact, BRANCH_ADDRESS, BRANCH_ADDRESS_REQUIRED, normalizeBranch, prepareBranch, validateBranch } from '@/lib/branch'
 import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 import { inUse } from '@/lib/refs'
-import { cn } from '@/lib/utils'
+import { cn, revealPageError } from '@/lib/utils'
 
 const STATUS_FILTERS = ['All', 'Open', 'Closed'] as const
 
@@ -36,7 +36,7 @@ function BranchCard({ branch, departments, onOpen }: { branch: Branch; departmen
   const place = [b.city, b.state].filter(Boolean).join(', ')
   const open = b.status === 'Open'
   return (
-    <Card variant="interactive" padded={false} className={cn('relative flex min-h-[248px] flex-col p-5', !open && 'opacity-80')}>
+    <Card variant="interactive" padded={false} className={cn('relative flex min-h-[220px] flex-col p-4', !open && 'opacity-80')}>
       <div className="flex items-start justify-between gap-2">
         <span className="rounded-lg bg-sapphire-50 px-2 py-1 font-mono text-xs font-bold text-sapphire-700 ring-1 ring-sapphire-200">{b.code}</span>
         <Badge tone={open ? 'success' : 'neutral'} dot>{b.status}</Badge>
@@ -62,7 +62,7 @@ function BranchCard({ branch, departments, onOpen }: { branch: Branch; departmen
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-silver-200 pt-3">
         <span className="text-xs text-silver-600">{departments} dept{departments === 1 ? '' : 's'}{(b.documents?.length ?? 0) ? ` · ${b.documents?.length} doc${b.documents?.length === 1 ? '' : 's'}` : ''}</span>
         {/* The whole card is clickable through this button's stretched hit area. */}
-        <button type="button" onClick={onOpen} aria-label={`View / Edit ${b.name}`} className="text-xs font-semibold text-sapphire-700 after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline">
+        <button type="button" onClick={onOpen} aria-label={`View / Edit ${b.name}`} className="text-xs font-semibold text-sapphire-700 after:absolute after:inset-0 after:rounded-xl after:content-[''] hover:underline">
           View / Edit →
         </button>
       </div>
@@ -107,7 +107,7 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
       setAddressErrors(addrFound)
       const sections = [...new Set([...Object.keys(found).map(sectionOf), ...(Object.keys(addrFound).length ? ['Address'] : [])])]
       toast.error(`Please fix: ${sections.join(', ')}.`)
-      window.setTimeout(revealFirstError, 60)
+      window.setTimeout(revealPageError, 60)
       return
     }
     let record = prepareBranch(draft)
@@ -125,31 +125,13 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
     onClose()
   }
 
-  const footer = (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2">
-      <div>
-        {canEdit && !isNew ? (
-          confirmDelete ? (
-            <span className="flex flex-wrap items-center gap-2 text-sm text-rose-900">
-              {usage ? <span>{usage} Move those first.</span> : <span>Delete {draft.code}? It goes to the recycle bin.</span>}
-              <Button size="sm" variant="outline" onClick={() => setConfirmDelete(false)}>Keep</Button>
-              {!usage ? <Button size="sm" variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={doDelete}>Delete</Button> : null}
-            </span>
-          ) : (
-            <Button variant="ghost" size="sm" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>Delete branch</Button>
-          )
-        ) : null}
-      </div>
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={onClose}>{canEdit ? 'Cancel' : 'Close'}</Button>
-        {canEdit ? <Button icon={<Save className="h-4 w-4" />} onClick={save}>{isNew ? 'Add branch' : 'Save changes'}</Button> : null}
-      </div>
-    </div>
-  )
-
   return (
-    <Modal open onClose={onClose} size="full" title={isNew ? 'Add branch' : `${draft.code} · ${draft.name || 'Branch'}`} subtitle={isNew ? 'Branch ID is assigned automatically' : 'Branch details, documents, contacts and address'} footer={footer}>
-      <form onSubmit={(e) => { e.preventDefault(); save() }} noValidate>
+    <>
+      <div>
+        <Button variant="ghost" size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={onClose}>All branches</Button>
+      </div>
+      <PageHeader title={isNew ? 'Add branch' : draft.name || 'Branch'} eyebrow={`Branches · ${draft.code}`} icon={<Store className="h-5 w-5" />} />
+      <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }} noValidate>
         <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-4 border-0 p-0">
           {/* 1. Branch information */}
           <FormSection title="Branch information" cols={3}>
@@ -175,7 +157,6 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
           {/* 2. Branch documents */}
           <FormSection title="Branch documents" cols={2}>
             <div className="col-span-full">
-              <p className="mb-2 text-xs text-silver-600">Rent agreements, property papers and branch licences. Updating a document keeps the earlier file in History.</p>
               <DocumentManagerWithHistory value={draft.documents} onChange={(next) => set('documents', next)} readOnly={!canEdit} onPendingChange={(p) => { setPendingDocs(p); if (!p) clear('documents') }} />
               {errors.documents ? <p className="field-error mt-2 text-xs font-medium text-rose-700">{errors.documents}</p> : null}
             </div>
@@ -212,7 +193,7 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
                     </Field>
                   </div>
                   {canEdit ? (
-                    <button type="button" aria-label={`Remove ${c.name || 'contact person'}`} title="Remove" onClick={() => set('contacts', contacts.filter((_, j) => j !== i))} className="mt-[26px] grid h-[42px] w-10 shrink-0 place-items-center rounded-lg text-rose-600 ring-1 ring-silver-200 hover:bg-rose-50">
+                    <button type="button" aria-label={`Remove ${c.name || 'contact person'}`} title="Remove" onClick={() => set('contacts', contacts.filter((_, j) => j !== i))} className="mt-[23px] grid h-9 w-9 shrink-0 place-items-center rounded-lg text-rose-600 ring-1 ring-silver-200 hover:bg-rose-50">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   ) : null}
@@ -228,8 +209,24 @@ function BranchForm({ initial, isNew, onClose }: { initial: Branch; isNew: boole
           </FormSection>
         </fieldset>
         <button type="submit" className="hidden" aria-hidden="true" tabIndex={-1} />
+        <FormActions
+          left={canEdit && !isNew ? (
+            confirmDelete ? (
+              <span className="flex flex-wrap items-center gap-2 text-sm text-rose-900">
+                {usage ? <span>{usage} Move those first.</span> : <span>Delete {draft.code}? It goes to the recycle bin.</span>}
+                <Button size="sm" variant="outline" onClick={() => setConfirmDelete(false)}>Keep</Button>
+                {!usage ? <Button size="sm" variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={doDelete}>Delete</Button> : null}
+              </span>
+            ) : (
+              <Button variant="ghost" size="sm" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmDelete(true)}>Delete branch</Button>
+            )
+          ) : null}
+        >
+          <Button variant="outline" onClick={onClose}>{canEdit ? 'Cancel' : 'Close'}</Button>
+          {canEdit ? <Button icon={<Save className="h-4 w-4" />} onClick={save}>{isNew ? 'Add branch' : 'Save changes'}</Button> : null}
+        </FormActions>
       </form>
-    </Modal>
+    </>
   )
 }
 
@@ -243,7 +240,11 @@ export function BranchesPage() {
   const { canEdit } = useAccess()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>('All')
-  const [editing, setEditing] = useState<{ branch: Branch; isNew: boolean } | null>(null)
+  // The open form is part of the address, so the browser's Back button returns to the list.
+  const [params, setParams] = useSearchParams()
+  const selected = branches.find((b) => b.id === params.get('id'))
+  const isAdding = canEdit && params.has('new')
+  const fresh = useMemo(() => (isAdding ? blankBranch(company.id, branches) : null), [isAdding]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const departmentCounts = useMemo(() => {
     const dept: Record<string, number> = {}
@@ -262,11 +263,15 @@ export function BranchesPage() {
 
   const openCount = branches.filter((b) => b.status === 'Open').length
   const people = branches.reduce((sum, b) => sum + (b.contacts?.length ?? 0), 0)
-  const addBranch = () => setEditing({ branch: blankBranch(company.id, branches), isNew: true })
+  const addBranch = () => setParams({ new: '1' })
+  const closeForm = () => setParams({}, { replace: true })
+
+  const editing = fresh ?? selected
+  if (editing) return <BranchForm key={editing.id} initial={editing} isNew={Boolean(fresh)} onClose={closeForm} />
 
   return (
     <>
-      <PageHeader title="Branches" eyebrow="Company Profile" icon={<Store className="h-5 w-5" />} description={`Offices, works and depots of ${company.name}. Click a branch to see or change its details.`}
+      <PageHeader title="Branches" eyebrow="Company Profile" icon={<Store className="h-5 w-5" />}
         actions={canEdit ? <Button icon={<Plus className="h-4 w-4" />} onClick={addBranch}>Add Branch</Button> : undefined} />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -291,11 +296,11 @@ export function BranchesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shown.map((b) => (
-            <BranchCard key={b.id} branch={b} departments={departmentCounts[b.id] ?? 0} onOpen={() => setEditing({ branch: b, isNew: false })} />
+            <BranchCard key={b.id} branch={b} departments={departmentCounts[b.id] ?? 0} onOpen={() => setParams({ id: b.id })} />
           ))}
           {canEdit && status !== 'Closed' && !query ? (
-            <button type="button" onClick={addBranch} className="flex min-h-[248px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-silver-300 text-silver-600 transition-colors hover:border-[#ed7333] hover:bg-[#ed7333]/5 hover:text-[#c4531c]">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-silver-100"><Plus className="h-5 w-5" /></span>
+            <button type="button" onClick={addBranch} className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-silver-300 text-silver-600 transition-colors hover:border-[#ed7333] hover:bg-[#ed7333]/5 hover:text-[#c4531c]">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-silver-100"><Plus className="h-5 w-5" /></span>
               <span className="text-sm font-semibold">Add Branch</span>
               <span className="text-xs">Next ID: {nextCode(branches.map((b) => b.code), CODE_FORMATS.branch)}</span>
             </button>
@@ -303,7 +308,6 @@ export function BranchesPage() {
         </div>
       )}
 
-      {editing ? <BranchForm key={editing.branch.id} initial={editing.branch} isNew={editing.isNew} onClose={() => setEditing(null)} /> : null}
       <p className="flex items-center gap-1.5 text-xs text-silver-600"><FileText className="h-3.5 w-3.5" /> Departments and designations are linked to these branches; a branch in use can't be deleted.</p>
     </>
   )

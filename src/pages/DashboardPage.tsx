@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { Building2, LayoutDashboard, Network, Store, UserCog, UserRoundCheck } from 'lucide-react'
+import { LayoutDashboard, Network, Store, UserCog, UserRoundCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { EmptyState, PageHeader } from '@/components/ui/Layout'
@@ -29,8 +29,8 @@ export function DashboardPage() {
   })
   const stats = [
     stat('Open branches', openBranches, <Store className="h-5 w-5" />, 'sapphire', `${branches.length} in total`, '/company/branches', seesCompany),
-    stat('Departments', departments.length, <Network className="h-5 w-5" />, 'emerald', 'Across all branches', '/company/departments', seesCompany),
-    stat('Designations', designations.length, <UserRoundCheck className="h-5 w-5" />, 'violet', 'With responsible persons', '/company/designations', seesCompany),
+    stat('Departments', departments.length, <Network className="h-5 w-5" />, 'emerald', '', '/company/departments', seesCompany),
+    stat('Designations', designations.length, <UserRoundCheck className="h-5 w-5" />, 'violet', '', '/company/designations', seesCompany),
     stat('Active users', activeUsers, <UserCog className="h-5 w-5" />, 'amber', `${db.roles.length} roles`, '/admin/users', seesAdmin),
   ]
 
@@ -40,16 +40,15 @@ export function DashboardPage() {
         eyebrow={`${greeting}, ${user?.name.split(' ')[0] ?? ''}`}
         icon={<LayoutDashboard className="h-5 w-5" />}
         title="Ganga Dashboard"
-        description={`${company.name} — branches, teams and access at a glance.`}
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((s) => <StatCard key={s.label} {...s} />)}
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader title="Branches" subtitle="Offices, works and depots" icon={<Building2 className="h-4 w-4" />} accent="sapphire" action={seesCompany ? <Link to="/company/branches" className="text-xs font-bold text-sapphire-700 hover:underline">View all</Link> : undefined} />
+          <CardHeader title="Branches" accent="sapphire" action={seesCompany ? <Link to="/company/branches" className="text-xs font-bold text-sapphire-700 hover:underline">View all</Link> : undefined} />
           {branches.length === 0 ? <EmptyState title="No branches yet" /> : (
             <ul className="mt-3 flex flex-col divide-y divide-silver-200">
               {branches.map((b) => (
@@ -67,7 +66,7 @@ export function DashboardPage() {
         </Card>
         {seesAdmin ? (
           <Card>
-            <CardHeader title="Recent activity" subtitle="Latest changes and sign-ins" accent="emerald" action={<Link to="/admin/activity" className="text-xs font-bold text-sapphire-700 hover:underline">Activity log</Link>} />
+            <CardHeader title="Recent activity" accent="emerald" action={<Link to="/admin/activity" className="text-xs font-bold text-sapphire-700 hover:underline">Activity log</Link>} />
             {activity.length === 0 ? <EmptyState title="No activity yet" /> : (
               <ul className="mt-3 flex flex-col divide-y divide-silver-200">
                 {activity.slice(0, 8).map((a) => (

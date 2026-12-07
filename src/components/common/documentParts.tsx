@@ -116,14 +116,14 @@ export function FilePicker({ file, onPick, disabled, label = 'Choose file' }: { 
       {/* display:none: a hidden-but-focusable input would make the dialog scroll away when focus returns to it. */}
       <input ref={input} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { onPick(e.target.files?.[0] ?? null); e.target.value = '' }} />
       {file ? (
-        <span className="flex h-[42px] min-w-0 flex-1 items-center gap-2 rounded-[11px] bg-surface px-3 text-sm ring-1 ring-silver-300">
+        <span className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg bg-surface px-3 text-sm ring-1 ring-silver-300">
           <Paperclip className="h-4 w-4 shrink-0 text-silver-500" />
           <span className="min-w-0 flex-1 truncate text-navy-900" title={file.name}>{file.name}</span>
           <span className="shrink-0 text-xs text-silver-600">{formatBytes(file.size)}</span>
           <button type="button" aria-label="Clear chosen file" onClick={() => onPick(null)} className="shrink-0 rounded p-0.5 text-silver-600 hover:bg-silver-100 hover:text-navy-900"><X className="h-3.5 w-3.5" /></button>
         </span>
       ) : (
-        <Button type="button" variant="outline" className="h-[42px] w-full" icon={<Paperclip className="h-4 w-4" />} disabled={disabled} onClick={() => input.current?.click()}>{label}</Button>
+        <Button type="button" variant="outline" className="h-9 w-full" icon={<Paperclip className="h-4 w-4" />} disabled={disabled} onClick={() => input.current?.click()}>{label}</Button>
       )}
     </div>
   )

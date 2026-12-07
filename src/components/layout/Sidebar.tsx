@@ -32,20 +32,20 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
 
       <aside
         className={cn(
-          'sidebar-chrome no-print fixed inset-y-0 left-0 z-40 flex w-[284px] flex-col border-r border-silver-200',
+          'sidebar-chrome no-print fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col border-r border-silver-200',
           'shadow-[0_8px_32px_-18px_rgba(223,101,39,0.35)] dark:shadow-none',
           'transition-[transform,width] duration-250 ease-[cubic-bezier(0.16,1,0.3,1)] lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 lg:self-start lg:shadow-none',
           open ? 'translate-x-0' : '-translate-x-full',
-          mini && 'lg:w-[84px]',
+          mini && 'lg:w-[72px]',
         )}
         aria-label="Main navigation"
       >
-        <div className={cn('flex items-center gap-3.5 px-5 py-5', mini && 'lg:justify-center lg:px-0')}>
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-linear-to-br from-[#f58a4e] via-[#ed7333] to-[#d9622a] text-[17px] font-black text-white shadow-[0_10px_24px_-8px_rgba(237,115,51,0.65)] ring-1 ring-inset ring-white/40">
+        <div className={cn('flex items-center gap-2.5 px-4 py-3', mini && 'lg:justify-center lg:px-0')}>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-[#f58a4e] via-[#ed7333] to-[#d9622a] text-[15px] font-black text-white shadow-flat ring-1 ring-inset ring-white/40">
             {brand.charAt(0).toUpperCase()}
           </span>
           <div className={cn('min-w-0 flex-1', mini && 'lg:hidden')}>
-            <p className="truncate text-[17px] leading-tight font-extrabold tracking-[-0.02em] text-navy-900">{brand}</p>
+            <p className="truncate text-[15px] leading-tight font-extrabold tracking-[-0.02em] text-navy-900">{brand}</p>
             <p className="mt-0.5 truncate text-[10.5px] font-semibold tracking-[0.2em] text-gold-600 uppercase">ERP Suite</p>
           </div>
           <button
@@ -72,14 +72,14 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
                   onClick={() => setCollapsed((c) => ({ ...c, [section.id]: !c[section.id] }))}
                   aria-expanded={!isClosed}
                   className={cn(
-                    'pressable flex w-full items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-silver-100 dark:hover:bg-white/[0.06]',
+                    'pressable flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-silver-100 dark:hover:bg-white/[0.06]',
                     mini && 'lg:hidden',
                   )}
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200">
-                    <SectionIcon className="h-4.5 w-4.5" />
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200">
+                    <SectionIcon className="h-4 w-4" />
                   </span>
-                  <span className="flex-1 truncate text-[14.5px] font-semibold text-navy-900">{section.title}</span>
+                  <span className="flex-1 truncate text-[13.5px] font-semibold text-navy-900">{section.title}</span>
                   {isClosed && sectionBadge ? (
                     <span className="tnum rounded-full bg-sapphire-100 px-1.5 py-0.5 text-[10.5px] font-bold text-sapphire-700">{sectionBadge}</span>
                   ) : null}
@@ -96,7 +96,7 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
                   <div className="min-h-0 overflow-hidden">
                     <ul
                       className={cn(
-                        'mt-1 mb-2.5 ml-[19px] flex flex-col gap-0.5 border-l border-blue-100 pl-2.5',
+                        'mt-0.5 mb-1.5 ml-[19px] flex flex-col gap-0.5 border-l border-blue-100 pl-2.5',
                         mini && 'lg:mt-1 lg:mb-1.5 lg:ml-0 lg:items-center lg:gap-1 lg:border-l-0 lg:pl-0',
                       )}
                     >
@@ -113,11 +113,11 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
                               tabIndex={isClosed && !mini ? -1 : undefined}
                               className={({ isActive }) =>
                                 cn(
-                                  'group relative flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-[13.5px] font-medium transition-[background-color,color,translate,box-shadow] duration-200 ease-out',
+                                  'group relative flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] font-medium transition-[background-color,color,translate,box-shadow] duration-200 ease-out',
                                   isActive
-                                    ? 'bg-linear-to-r from-[#f58a4e] via-[#ed7333] to-[#d9622a] font-semibold text-white shadow-[0_10px_22px_-8px_rgba(237,115,51,0.7)]'
+                                    ? 'bg-linear-to-r from-[#f58a4e] via-[#ed7333] to-[#d9622a] font-semibold text-white shadow-flat'
                                     : 'text-silver-700 hover:translate-x-0.5 hover:bg-silver-100 hover:text-navy-900 dark:hover:bg-white/[0.06]',
-                                  mini && 'lg:h-11 lg:justify-center lg:px-0',
+                                  mini && 'lg:h-9 lg:justify-center lg:px-0',
                                 )
                               }
                             >
@@ -125,11 +125,11 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
                                 <>
                                   <span
                                     className={cn(
-                                      'grid h-8 w-8 shrink-0 place-items-center rounded-[10px] transition-[transform,background-color] duration-200 group-hover:scale-105',
-                                      isActive ? 'bg-white/25 text-white' : section.tone,
+                                      'grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-[transform,background-color] duration-200 group-hover:scale-105',
+                                      isActive ? 'bg-white/25 text-white' : 'bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200',
                                     )}
                                   >
-                                    <Icon className="h-[17px] w-[17px]" />
+                                    <Icon className="h-4 w-4" />
                                   </span>
                                   <span className={cn('flex-1 truncate', mini && 'lg:hidden')}>{item.label}</span>
                                   {badge ? (

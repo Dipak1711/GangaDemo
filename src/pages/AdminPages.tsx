@@ -24,7 +24,7 @@ export function UsersPage() {
   const { user } = useAuth()
   return (
     <CrudPage
-      collection="users" entity="User" title="User Assignments" icon={<UserCog className="h-5 w-5" />} eyebrow="Admin / Security" description="Who can sign in, which company they are working in, and the role that decides what they can see and change."
+      collection="users" entity="User" title="User Assignments" icon={<UserCog className="h-5 w-5" />} eyebrow="Admin / Security"
       blank={(db) => ({ id: uid('u'), username: '', password: '', name: '', roleId: db.roles[1]?.id ?? '', email: '', status: 'Active', companyId: db.companies[0]?.id ?? '' })}
       columns={[
         { key: 'name', label: 'User', render: (r) => <>{strong(r.name)}{sub(r.email)}</>, text: (r) => r.name },
@@ -100,15 +100,15 @@ export function RolesPage() {
 
   return (
     <>
-      <PageHeader title="Roles & Permissions" eyebrow="Admin / Security" icon={<KeyRound className="h-5 w-5" />} description="Decide, per module, whether a role has no access, can only view, or can view and change records. Menus and buttons follow these settings."
+      <PageHeader title="Roles & Permissions" eyebrow="Admin / Security" icon={<KeyRound className="h-5 w-5" />}
         actions={canEdit ? <Button icon={<Plus className="h-4 w-4" />} onClick={addRole}>New role</Button> : undefined} />
-      <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card padded={false}>
           <ul className="divide-y divide-silver-200">
             {db.roles.map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => { setSelectedId(r.id); setDraft(null) }} aria-current={r.id === role?.id} className={cn('flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-silver-50', r.id === role?.id && 'bg-sapphire-50 shadow-[inset_3px_0_0_0_#ed7333]')}>
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><KeyRound className="h-4 w-4" /></span>
+                <button type="button" onClick={() => { setSelectedId(r.id); setDraft(null) }} aria-current={r.id === role?.id} className={cn('flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-silver-50', r.id === role?.id && 'bg-sapphire-50 shadow-[inset_3px_0_0_0_#ed7333]')}>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200"><KeyRound className="h-4 w-4" /></span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold text-navy-900">{r.name}</span><span className="block truncate text-xs text-silver-600">{counts[r.id]} user{counts[r.id] === 1 ? '' : 's'}</span></span>
                 </button>
               </li>
@@ -124,7 +124,7 @@ export function RolesPage() {
             {locked ? <p className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200"><Lock className="h-3.5 w-3.5" /> The Administrator role always has full access and cannot be restricted.</p> : null}
             <div className="mt-4 overflow-x-auto rounded-xl ring-1 ring-silver-200">
               <table className="w-full min-w-[560px] text-sm">
-                <thead className="bg-silver-50 text-left text-[11px] font-bold tracking-[0.06em] text-silver-600 uppercase"><tr><th className="px-4 py-3">Module</th>{LEVELS.map((l) => <th key={l.value} className="px-4 py-3 text-center">{l.label}</th>)}</tr></thead>
+                <thead className="bg-silver-50 text-left text-[11px] font-bold tracking-[0.06em] text-silver-600 uppercase"><tr><th className="px-4 py-2">Module</th>{LEVELS.map((l) => <th key={l.value} className="px-4 py-2 text-center">{l.label}</th>)}</tr></thead>
                 <tbody className="divide-y divide-silver-200">
                   {ACCESS_GROUPS.map((g) => (
                     <tr key={g.id}>
@@ -173,12 +173,12 @@ export function ActivityPage() {
   const tone = (a: string) => (a === 'Created' ? 'success' : a === 'Deleted' ? 'danger' : a === 'Updated' ? 'info' : a === 'Restored' ? 'purple' : 'neutral') as 'success' | 'danger' | 'info' | 'purple' | 'neutral'
   return (
     <>
-      <PageHeader title="Activity Log" eyebrow="Admin / Security" icon={<Activity className="h-5 w-5" />} description={`Who changed what in ${company.name}, along with sign-ins and changes common to all companies.`}
+      <PageHeader title="Activity Log" eyebrow="Admin / Security" icon={<Activity className="h-5 w-5" />}
         actions={<Button variant="outline" icon={<Download className="h-4 w-4" />} onClick={() => downloadCSV('activity-log.csv', ['When', 'User', 'Action', 'Entity', 'Detail'], rows.map((a) => [a.at, a.user, a.action, a.entity, a.detail]))}>Export</Button>} />
       <div className="flex flex-wrap items-center gap-2.5">
         <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1) }} placeholder="Search activity…" className="w-full sm:w-72" />
-        <Select aria-label="User" value={user} onChange={(e) => { setUser(e.target.value); setPage(1) }} className="h-10 w-auto! min-w-40"><option value="">User: all</option>{users.map((u) => <option key={u}>{u}</option>)}</Select>
-        <Select aria-label="Action" value={action} onChange={(e) => { setAction(e.target.value); setPage(1) }} className="h-10 w-auto! min-w-40"><option value="">Action: all</option>{['Created', 'Updated', 'Deleted', 'Restored', 'Login', 'Logout', 'System'].map((a) => <option key={a}>{a}</option>)}</Select>
+        <Select aria-label="User" value={user} onChange={(e) => { setUser(e.target.value); setPage(1) }} className="w-auto! min-w-40"><option value="">User: all</option>{users.map((u) => <option key={u}>{u}</option>)}</Select>
+        <Select aria-label="Action" value={action} onChange={(e) => { setAction(e.target.value); setPage(1) }} className="w-auto! min-w-40"><option value="">Action: all</option>{['Created', 'Updated', 'Deleted', 'Restored', 'Login', 'Logout', 'System'].map((a) => <option key={a}>{a}</option>)}</Select>
         <span className="tnum ml-auto text-xs font-medium text-silver-600">{rows.length} entries</span>
       </div>
       <TableShell>

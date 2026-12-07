@@ -17,7 +17,6 @@ export function DepartmentsPage() {
   return (
     <CrudPage
       collection="departments" entity="Department" title="Departments" icon={<Network className="h-5 w-5" />} eyebrow="Company Profile"
-      description={`Departments under each branch of ${company.name}.`}
       scope={(r) => branches.some((b) => b.id === r.branchId)}
       blank={() => ({ id: uid('dp'), branchId: branches[0]?.id ?? '', name: '', documents: [] })}
       columns={[
@@ -86,7 +85,6 @@ export function DesignationsPage() {
   return (
     <CrudPage
       collection="designations" entity="Designation" title="Designations" icon={<UserRoundCheck className="h-5 w-5" />} eyebrow="Company Profile"
-      description={`Designations in ${company.name}, with the person responsible.`}
       scope={(r) => branches.some((b) => b.id === r.branchId)}
       blank={() => ({ id: uid('ds'), branchId: branches[0]?.id ?? '', departmentId: '', name: '', salutation: '', person: '', contact: '' })}
       columns={[

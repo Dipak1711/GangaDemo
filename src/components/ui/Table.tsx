@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 export function TableShell({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('overflow-hidden rounded-2xl bg-surface shadow-lift', className)}>
+    <div className={cn('overflow-hidden rounded-xl bg-surface shadow-card', className)}>
       <div className="overflow-x-auto">{children}</div>
     </div>
   )
@@ -62,7 +62,7 @@ export function Th({
   return (
     <th
       className={cn(
-        'px-4 py-3 text-[11px] font-bold tracking-[0.06em] whitespace-nowrap text-silver-600 uppercase',
+        'px-3.5 py-2 text-[11px] font-bold tracking-[0.06em] whitespace-nowrap text-silver-600 uppercase',
         align === 'right' && 'text-right',
         align === 'center' && 'text-center',
         className,
@@ -83,7 +83,7 @@ export function Td({
   return (
     <td
       className={cn(
-        'px-4 py-3.5 align-middle leading-snug text-navy-800',
+        'px-3.5 py-2 align-middle leading-snug text-navy-800',
         align === 'right' && 'text-right tnum',
         align === 'center' && 'text-center',
         className,
@@ -98,7 +98,7 @@ export function Td({
 export function TableEmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-4 py-14">
+      <td colSpan={colSpan} className="px-4 py-10">
         <div className="flex flex-col items-center gap-2 text-center">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-silver-100 text-silver-500 ring-1 ring-silver-200 ring-inset">
             <Inbox className="h-5 w-5" />

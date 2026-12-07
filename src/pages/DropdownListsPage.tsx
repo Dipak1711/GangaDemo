@@ -105,7 +105,6 @@ export function DropdownListsPage() {
         title="Drop-down Lists"
         eyebrow="Admin / Security"
         icon={<ListOrdered className="h-5 w-5" />}
-        description="Master options offered in drop-downs across the ERP. Inactive items are hidden from new choices but stay on records that already use them."
         actions={canEdit ? (
           <>
             <Button variant="outline" disabled={!dirty} onClick={discard}>Discard</Button>
@@ -119,7 +118,7 @@ export function DropdownListsPage() {
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+      <div className="grid grid-cols-1 gap-4 *:min-w-0 lg:grid-cols-[260px_minmax(0,1fr)]">
         <Card padded={false} className="self-start">
           <ul className="divide-y divide-silver-200">
             {DROPDOWN_CATEGORIES.map((c) => {
@@ -132,9 +131,9 @@ export function DropdownListsPage() {
                     type="button"
                     onClick={() => { setSelected(c.key); setNewLabel(''); setAddError('') }}
                     aria-current={current}
-                    className={cn('flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-silver-50', current && 'bg-sapphire-50 shadow-[inset_3px_0_0_0_#ed7333]')}
+                    className={cn('flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-silver-50', current && 'bg-sapphire-50 shadow-[inset_3px_0_0_0_#ed7333]')}
                   >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-700"><ListOrdered className="h-4 w-4" /></span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200"><ListOrdered className="h-4 w-4" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px] font-semibold text-navy-900">{c.label}</span>
                       <span className="tnum block truncate text-xs text-silver-600">{list.length} item{list.length === 1 ? '' : 's'} · {on} active</span>
@@ -150,7 +149,6 @@ export function DropdownListsPage() {
         <Card>
           <CardHeader
             title={category.label}
-            subtitle={<>{category.description}. Used in: {category.usedIn}.</>}
             accent="sapphire"
             action={canEdit ? <Button variant="outline" size="sm" icon={<ArrowDownAZ className="h-4 w-4" />} onClick={sortAZ} disabled={items.length < 2}>Sort A–Z</Button> : undefined}
           />
@@ -170,7 +168,7 @@ export function DropdownListsPage() {
                   onChange={(e) => { setNewLabel(e.target.value); setAddError('') }}
                 />
               </Field>
-              <Button type="submit" icon={<Plus className="h-4 w-4" />} className="h-[42px]">Add Item</Button>
+              <Button type="submit" icon={<Plus className="h-4 w-4" />} className="h-9">Add Item</Button>
             </form>
           ) : null}
 

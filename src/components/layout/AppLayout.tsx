@@ -14,10 +14,10 @@ function PageFallback() {
       <div className="skeleton h-12 w-72" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="skeleton h-32 rounded-2xl" />
+          <div key={i} className="skeleton h-20 rounded-xl" />
         ))}
       </div>
-      <div className="skeleton h-80 rounded-2xl" />
+      <div className="skeleton h-80 rounded-xl" />
     </div>
   )
 }
@@ -57,9 +57,9 @@ export function AppLayout() {
       <Sidebar open={sidebarOpen} mini={mini} onClose={() => setSidebarOpen(false)} />
       <div className="relative flex min-w-0 flex-1 flex-col">
         <Topbar onMenuClick={() => setSidebarOpen(true)} onToggleCollapse={toggleMini} mini={mini} />
-        <main className="flex-1 px-4 py-6 lg:px-9 lg:py-8">
+        <main className="flex-1 px-4 py-4 lg:px-6 lg:py-5">
           {/* Keyed by company too, so switching closes any open form and nothing is saved into the wrong one. */}
-          <div key={`${location.pathname}:${company.id}`} className="page-enter mx-auto flex w-full max-w-[1640px] flex-col gap-5">
+          <div key={`${location.pathname}:${company.id}`} className="page-enter mx-auto flex w-full max-w-[1640px] flex-col gap-4">
             {canView ? (
               <ErrorBoundary resetKey={location.pathname}>
                 <Suspense fallback={<PageFallback />}>

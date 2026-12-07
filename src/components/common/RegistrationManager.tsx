@@ -155,8 +155,8 @@ export function RegistrationManager({ value, onChange, errors = {}, placeholders
                               <FilePicker file={updFile} onPick={(f) => pickFile(f, setUpdFile)} disabled={busyKey === r.key} label="Choose new file" />
                             </Field>
                             <div className="flex gap-2">
-                              <Button variant="outline" className="h-[42px]" onClick={() => { setUpdating(null); setUpdFile(null) }}>Cancel</Button>
-                              <Button className="h-[42px]" icon={<Upload className="h-4 w-4" />} loading={busyKey === r.key} disabled={!updFile || busyKey === r.key} onClick={() => void saveUpdate(r)}>Save new version</Button>
+                              <Button variant="outline" className="h-9" onClick={() => { setUpdating(null); setUpdFile(null) }}>Cancel</Button>
+                              <Button className="h-9" icon={<Upload className="h-4 w-4" />} loading={busyKey === r.key} disabled={!updFile || busyKey === r.key} onClick={() => void saveUpdate(r)}>Save new version</Button>
                             </div>
                           </div>
                         </div>

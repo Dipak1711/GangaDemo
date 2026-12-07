@@ -4,38 +4,33 @@ import { cn } from '@/lib/utils'
 
 export function PageHeader({
   title,
-  description,
   actions,
   icon,
   eyebrow,
 }: {
   title: string
-  description?: string
   actions?: ReactNode
   icon?: ReactNode
   eyebrow?: string
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex items-start gap-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {icon ? (
-          <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-linear-to-br from-[#f58a4e] via-[#ed7333] to-[#d9622a] text-white shadow-[0_12px_24px_-10px_rgba(237,115,51,0.65),inset_0_1px_0_0_rgba(255,255,255,0.3)] ring-1 ring-inset ring-white/30">
+          <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-[#f58a4e] via-[#ed7333] to-[#d9622a] text-white shadow-flat ring-1 ring-inset ring-white/30">
             {icon}
           </span>
         ) : null}
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="flex items-center gap-3 text-[11.5px] font-semibold tracking-[0.22em] text-silver-500 uppercase">
-              <span className="h-[3px] w-8 shrink-0 rounded-full bg-linear-to-r from-[#ed7333] to-gold-400" aria-hidden="true" />
+            <p className="flex items-center gap-2 text-[10.5px] font-semibold tracking-[0.18em] text-silver-500 uppercase">
+              <span className="h-[2px] w-5 shrink-0 rounded-full bg-linear-to-r from-[#ed7333] to-gold-400" aria-hidden="true" />
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="title-gradient mt-2.5 text-[28px] leading-[1.1] font-extrabold tracking-[-0.03em] sm:text-[32px]">
+          <h1 className="title-gradient mt-0.5 text-[20px] leading-tight font-extrabold tracking-[-0.02em] sm:text-[22px]">
             {title}
           </h1>
-          {description ? (
-            <p className="mt-2 max-w-3xl text-[14.5px] leading-relaxed text-silver-600">{description}</p>
-          ) : null}
         </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -68,7 +63,7 @@ export function SearchInput({
         aria-label={ariaLabel ?? placeholder}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-xl border border-silver-300 bg-surface pr-9 pl-9 text-[16px] text-navy-900 shadow-[inset_0_1px_2px_0_rgba(15,23,42,0.045)] transition-[border-color,box-shadow] duration-150 placeholder:text-silver-600 hover:border-silver-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none sm:text-sm"
+        className="h-9 w-full rounded-lg border border-silver-300 bg-surface pr-9 pl-9 text-[16px] text-navy-900 shadow-[inset_0_1px_2px_0_rgba(15,23,42,0.045)] transition-[border-color,box-shadow] duration-150 placeholder:text-silver-600 hover:border-silver-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none sm:text-sm"
       />
       {value ? (
         <button
@@ -98,9 +93,9 @@ export function EmptyState({
   className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-3 px-6 py-14 text-center', className)}>
+    <div className={cn('flex flex-col items-center justify-center gap-3 px-6 py-10 text-center', className)}>
       {icon ? (
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-silver-100 to-silver-200 text-silver-600 shadow-flat">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-silver-100 to-silver-200 text-silver-600 shadow-flat">
           {icon}
         </span>
       ) : null}

@@ -34,9 +34,9 @@ export function ConfigPage() {
   }
   return (
     <>
-      <PageHeader title="ERP Configuration" eyebrow="Settings" icon={<Settings2 className="h-5 w-5" />} description="Financial year and currency." />
+      <PageHeader title="ERP Configuration" eyebrow="Settings" icon={<Settings2 className="h-5 w-5" />} />
       <Card>
-        <CardHeader title="Financial year" subtitle="The date your accounting year begins. Common to all companies." accent="sapphire" />
+        <CardHeader title="Financial year" accent="sapphire" />
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <Field label="Financial year starts"><Input type="date" value={fy} onChange={(e) => setFy(e.target.value)} disabled={!canEdit} className="w-52" /></Field>
           <Field label="Currency"><Input value="INR — Indian Rupee (₹)" readOnly className="w-56" /></Field>
@@ -79,10 +79,10 @@ export function DataPage() {
 
   return (
     <>
-      <PageHeader title="Backup & Data" eyebrow="Settings" icon={<DatabaseIcon className="h-5 w-5" />} description="Everything lives in this browser's localStorage. Export a backup, restore one, or start again." />
-      <div className="grid gap-5 lg:grid-cols-[1.2fr_1fr]">
+      <PageHeader title="Backup & Data" eyebrow="Settings" icon={<DatabaseIcon className="h-5 w-5" />} />
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <Card>
-          <CardHeader title="What is stored" subtitle={`About ${size} in localStorage`} accent="sapphire" />
+          <CardHeader title="What is stored" accent="sapphire" />
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             {counts.map(([label, n]) => <div key={label} className="flex items-center justify-between rounded-xl bg-silver-50 px-3.5 py-3 ring-1 ring-silver-200"><dt className="text-sm text-silver-700">{label}</dt><dd className="tnum text-lg font-extrabold text-navy-900">{formatNumber(n)}</dd></div>)}
           </dl>
@@ -102,7 +102,7 @@ export function DataPage() {
       </div>
       {canEdit ? (
         <Card className="ring-1 ring-rose-200">
-          <CardHeader title="Danger zone" subtitle="This replaces what is stored in this browser." icon={<ShieldAlert className="h-4 w-4" />} accent="rose" />
+          <CardHeader title="Danger zone" icon={<ShieldAlert className="h-4 w-4" />} accent="rose" />
           <div className="mt-4 rounded-xl bg-silver-50 p-4 ring-1 ring-silver-200">
             <h3 className="text-sm font-bold text-navy-900">Reset demo data</h3>
             <p className="mt-1 text-xs leading-relaxed text-silver-700">Throws away every change and reloads the original sample company.</p>
@@ -142,7 +142,7 @@ export function RecyclePage() {
   }
   return (
     <>
-      <PageHeader title="Recycling" eyebrow="Settings" icon={<Recycle className="h-5 w-5" />} description={`Deleted records of ${company.name}, and common ones, wait here. Restore one to put it back, or remove it for good.`}
+      <PageHeader title="Recycling" eyebrow="Settings" icon={<Recycle className="h-5 w-5" />}
         actions={canEdit && entries.length ? <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmAll(true)}>Empty recycle bin</Button> : undefined} />
       <SearchInput value={query} onChange={setQuery} placeholder="Search deleted records…" className="w-full sm:w-80" />
       <TableShell>
@@ -170,19 +170,19 @@ export function SitemapPage() {
   const total = NAV_ITEMS.filter((i) => accessFor(i.access) !== 'none').length
   return (
     <>
-      <PageHeader title="Sitemap" eyebrow="Settings" icon={<Archive className="h-5 w-5" />} description={`Every screen you can open — ${total} in total. Search to jump straight to one.`} />
+      <PageHeader title="Sitemap" eyebrow="Settings" icon={<Archive className="h-5 w-5" />} />
       <div className="relative w-full sm:w-96"><SearchInput value={query} onChange={setQuery} placeholder="Find a screen…" /></div>
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {SECTIONS.map((s) => {
-          const items = NAV_ITEMS.filter((i) => i.section === s.id && accessFor(i.access) !== 'none' && (!q || `${i.label} ${i.description}`.toLowerCase().includes(q)))
+          const items = NAV_ITEMS.filter((i) => i.section === s.id && accessFor(i.access) !== 'none' && (!q || i.label.toLowerCase().includes(q)))
           if (!items.length) return null
           const Icon = s.icon
           return (
             <Card key={s.id}>
-              <div className="mb-3 flex items-center gap-2.5"><span className={`grid h-9 w-9 place-items-center rounded-xl ${s.tone}`}><Icon className="h-4.5 w-4.5" /></span><h3 className="text-[15px] font-bold text-navy-900">{s.title}</h3><Badge className="ml-auto">{items.length}</Badge></div>
+              <div className="mb-3 flex items-center gap-2.5"><span className={`grid h-9 w-9 place-items-center rounded-xl bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200`}><Icon className="h-4.5 w-4.5" /></span><h3 className="text-[15px] font-bold text-navy-900">{s.title}</h3><Badge className="ml-auto">{items.length}</Badge></div>
               <ul className="flex flex-col">
                 {items.map((i) => (
-                  <li key={i.to}><Link to={i.to} className="group flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-silver-50"><Search className="mt-1 h-3.5 w-3.5 shrink-0 text-silver-400 group-hover:text-sapphire-600" /><span className="min-w-0"><span className="block text-[13.5px] font-semibold text-navy-900">{i.label}</span><span className="block truncate text-xs text-silver-600">{i.description}</span></span></Link></li>
+                  <li key={i.to}><Link to={i.to} className="group flex items-start gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-silver-50"><Search className="mt-1 h-3.5 w-3.5 shrink-0 text-silver-400 group-hover:text-sapphire-600" /><span className="min-w-0"><span className="block text-[13.5px] font-semibold text-navy-900">{i.label}</span></span></Link></li>
                 ))}
               </ul>
             </Card>

@@ -44,6 +44,9 @@ export function shareLabel(companyType: string): string | null {
   return 'Profit share %'
 }
 
+/** Directors also record their part of profit and of loss, beside their shareholding. */
+export const hasProfitLoss = (companyType: string) => companyType === 'Private Limited'
+
 export const blankContact = (): CompanyContact => ({ id: uid('ct'), department: '', label: '', email: '', mobile: '', whatsapp: '' })
 export const blankSocial = (): SocialLink => ({ id: uid('sl'), platform: '', url: '' })
 export const blankRegistration = (): RegistrationEntry => ({ key: uid('reg'), custom: true, type: '', number: '', fileName: '', history: [] })
@@ -75,7 +78,7 @@ export function normalizeCompany(c: Company): Company {
     ...DEFAULT_REGISTRATIONS.map((d) => saved.find((r) => r.key === d.key) ?? { key: d.key, type: d.title, number: String(c[d.field] ?? ''), fileName: '', history: [] }),
     ...saved.filter((r) => !DEFAULT_REGISTRATIONS.some((d) => d.key === r.key)),
   ]
-  return { ...c, owners, contacts, registrations, documents: c.documents ?? [], socialLinks: c.socialLinks ?? [] }
+  return { ...c, sector: c.sector ?? '', extraTaglines: c.extraTaglines ?? [], owners, contacts, registrations, documents: c.documents ?? [], socialLinks: c.socialLinks ?? [] }
 }
 
 const trimAll = <T extends object>(o: T): T =>
@@ -87,6 +90,8 @@ export function prepareCompany(c: Company): Company {
     ...o,
     // A proprietor owns the whole business; empty shares are left out rather than stored as NaN.
     share: isSingleOwner(c.companyType) ? 100 : o.share === undefined || Number.isNaN(o.share) ? undefined : o.share,
+    profit: o.profit === undefined || Number.isNaN(o.profit) ? undefined : o.profit,
+    loss: o.loss === undefined || Number.isNaN(o.loss) ? undefined : o.loss,
   }))
   const contacts = (c.contacts ?? []).map(trimAll)
   const registrations = (c.registrations ?? []).map((r) => ({ ...r, type: r.type.trim(), number: (r.number ?? '').trim() }))
@@ -96,6 +101,9 @@ export function prepareCompany(c: Company): Company {
   return {
     ...c,
     owners, contacts, registrations, socialLinks,
+    tagline: c.tagline.trim(),
+    extraTaglines: (c.extraTaglines ?? []).map((t) => t.trim()).filter(Boolean),
+    sector: (c.sector ?? '').trim(),
     website: c.website.trim(),
     owner: owners[0]?.name ?? '',
     ownerSalutation: owners[0]?.salutation ?? '',
@@ -125,6 +133,17 @@ export function validateCompany(c: Company): Record<string, string> {
 
   const totalShare = owners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0)
   if (shareLabel(c.companyType) && totalShare > 100.0001) e.owners = `Shares add up to ${totalShare}% — they can't be more than 100%.`
+
+  if (hasProfitLoss(c.companyType)) {
+    for (const [key, word] of [['profit', 'Profit'], ['loss', 'Loss']] as const) {
+      owners.forEach((o, i) => {
+        const v = o[key]
+        if (v !== undefined && (Number.isNaN(v) || v < 0 || v > 100)) e[`owners.${i}.${key}`] = 'Between 0 and 100.'
+      })
+      const total = owners.reduce((sum, o) => sum + (o[key] || 0), 0)
+      if (total > 100.0001) e.owners ??= `${word} percentages add up to ${total}% — they can't be more than 100%.`
+    }
+  }
 
   for (const r of c.registrations ?? []) {
     const n = (r.number ?? '').trim()

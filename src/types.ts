@@ -11,6 +11,9 @@ export interface Company {
   name: string
   brand: string
   tagline: string
+  /** Tag lines after the first. */
+  extraTaglines?: string[]
+  sector?: string
   owner: string
   /** Salutation shown before the owner's name (from the Salutations list). */
   ownerSalutation: string
@@ -61,6 +64,11 @@ export interface CompanyOwner {
   email: string
   /** Shareholding (company) or profit share (partnership), in percent. */
   share?: number
+  /** A director's part of profit and of loss, in percent. */
+  profit?: number
+  loss?: number
+  /** Identity and other papers of this person. */
+  documents?: PartyDocument[]
 }
 /** A department-wise contact point of the company. */
 export interface CompanyContact {

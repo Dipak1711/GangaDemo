@@ -153,3 +153,12 @@ th,td{border:1px solid #d2d8e3;padding:7px 9px}td.r,th.r{text-align:right}.muted
 export function nameOf(list: Array<{ id: string; name: string }>, id: string | undefined): string {
   return list.find((entry) => entry.id === id)?.name ?? '—'
 }
+
+/** Scroll to the first highlighted field on the page and put the cursor in it. */
+export function revealPageError() {
+  const target = document.querySelector<HTMLElement>('main [aria-invalid="true"], main .field-error')
+  if (!target) return
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  const control = target.matches('input, select, textarea') ? target : target.closest('label, div, td')?.querySelector<HTMLElement>('input, select, textarea')
+  control?.focus({ preventScroll: true })
+}

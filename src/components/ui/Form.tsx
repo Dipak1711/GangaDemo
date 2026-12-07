@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 /* 16px on small screens: anything below that makes iOS Safari zoom the
    viewport on focus, which breaks the layout mid-task. */
 const CONTROL =
-  'w-full rounded-[11px] border border-silver-300 bg-surface px-3 text-[16px] text-navy-900 shadow-[inset_0_1px_2px_0_rgba(15,23,42,0.045)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-silver-600 hover:border-silver-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-silver-50 disabled:text-silver-600 sm:text-sm'
+  'w-full rounded-lg border border-silver-300 bg-surface px-3 text-[16px] text-navy-900 shadow-[inset_0_1px_2px_0_rgba(15,23,42,0.045)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-silver-600 hover:border-silver-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-silver-50 disabled:text-silver-600 sm:text-sm'
 
 export function Field({
   label,
@@ -37,8 +37,8 @@ export function Field({
   // every field is announced correctly without hand-wiring ids.
   if (label) {
     return (
-      <label htmlFor={htmlFor} className={cn('flex flex-col gap-1.5', className)}>
-        <span className="text-[13px] font-semibold text-silver-700">
+      <label htmlFor={htmlFor} className={cn('flex flex-col gap-1', className)}>
+        <span className="text-[12.5px] font-semibold text-silver-700">
           {label}
           {required ? (
             <span className="ml-0.5 text-rose-500" aria-hidden="true">
@@ -53,7 +53,7 @@ export function Field({
   }
 
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
+    <div className={cn('flex flex-col gap-1', className)}>
       {children}
       {message}
     </div>
@@ -70,7 +70,7 @@ export function Input({
       aria-invalid={invalid || undefined}
       className={cn(
         CONTROL,
-        'h-[42px]',
+        'h-9',
         invalid && 'field-shake border-rose-400 focus:border-rose-500 focus:ring-rose-100',
         className,
       )}
@@ -89,7 +89,7 @@ export function Textarea({
       aria-invalid={invalid || undefined}
       className={cn(
         CONTROL,
-        'min-h-[84px] py-2 leading-relaxed',
+        'min-h-[72px] py-1.5 leading-relaxed',
         invalid && 'field-shake border-rose-400 focus:border-rose-500 focus:ring-rose-100',
         className,
       )}
@@ -109,7 +109,7 @@ export function Select({
       aria-invalid={invalid || undefined}
       className={cn(
         CONTROL,
-        'h-[42px] cursor-pointer appearance-none bg-[length:16px] bg-[right_0.6rem_center] bg-no-repeat pr-9',
+        'h-9 cursor-pointer appearance-none bg-[length:16px] bg-[right_0.6rem_center] bg-no-repeat pr-9',
         invalid && 'field-shake border-rose-400',
         className,
       )}

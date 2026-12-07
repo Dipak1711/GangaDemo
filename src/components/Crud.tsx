@@ -60,7 +60,6 @@ export interface CrudProps {
   collection: CollectionKey
   entity: string
   title: string
-  description?: string
   icon?: ReactNode
   eyebrow?: string
   columns: ColumnDef[]
@@ -114,7 +113,7 @@ export function revealFirstError() {
 
 export function CrudPage(props: CrudProps) {
   const {
-    collection, entity, title, description, icon, eyebrow, columns, fields, blank, scope, labelOf, filters, stats, validate, prepare,
+    collection, entity, title, icon, eyebrow, columns, fields, blank, scope, labelOf, filters, stats, validate, prepare,
     rowActions, headerActions, canDelete, modalSize = 'lg', embedded = false, addLabel, renderForm, searchText,
   } = props
   const { db, upsert, remove } = useData()
@@ -253,8 +252,7 @@ export function CrudPage(props: CrudProps) {
   return (
     <>
       {embedded ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-silver-600">{description}</p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center gap-2">
             {headerActions}
             {canEdit ? (
@@ -267,7 +265,6 @@ export function CrudPage(props: CrudProps) {
       ) : (
         <PageHeader
           title={title}
-          description={description}
           icon={icon}
           eyebrow={eyebrow}
           actions={
@@ -302,7 +299,7 @@ export function CrudPage(props: CrudProps) {
             aria-label={f.label}
             value={filterValues[f.key] ?? ''}
             onChange={(e) => setFilterValues((v) => ({ ...v, [f.key]: e.target.value }))}
-            className="h-10 w-auto! min-w-40"
+            className="w-auto! min-w-40"
           >
             <option value="">{f.label}: all</option>
             {(typeof f.options === 'function' ? f.options(db) : f.options).map((o) => (
@@ -388,7 +385,7 @@ export function CrudPage(props: CrudProps) {
         onClose={() => setDraft(null)}
         size={modalSize}
         title={`${isNew ? 'Add' : 'Edit'} ${entity.toLowerCase()}`}
-        subtitle={isNew ? `Create a new ${entity.toLowerCase()} record` : labelFor(draft ?? { id: '' })}
+        subtitle={isNew ? undefined : labelFor(draft ?? { id: '' })}
         footer={
           <>
             <Button variant="outline" onClick={() => setDraft(null)}>
@@ -468,7 +465,7 @@ export function CrudPage(props: CrudProps) {
                         instead of a wrapping <label> (which would forward stray clicks to their first input). */}
                     <Field label={f.type === 'checkbox' || f.render ? undefined : f.label} required={f.required} error={error} hint={f.type === 'checkbox' ? undefined : f.hint}>
                       {f.render && f.label ? <span className="text-[13px] font-semibold text-silver-700">{f.label}</span> : null}
-                      {f.type === 'checkbox' ? <div className="flex h-[42px] items-center">{control}</div> : control}
+                      {f.type === 'checkbox' ? <div className="flex h-9 items-center">{control}</div> : control}
                     </Field>
                   </div>
                 )

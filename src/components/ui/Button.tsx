@@ -25,7 +25,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    variant is allowed to be loud; outline and ghost stay quiet. */
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'btn-sheen bg-linear-to-b from-[#f1823f] to-[#e0662a] text-white shadow-[0_10px_24px_-8px_rgba(237,115,51,0.6),inset_0_1px_0_0_rgba(255,255,255,0.25)] hover:from-[#f58a4e] hover:to-[#ed7333] hover:shadow-[0_14px_28px_-8px_rgba(237,115,51,0.7),inset_0_1px_0_0_rgba(255,255,255,0.3)]',
+    'btn-sheen bg-linear-to-b from-[#f1823f] to-[#e0662a] text-white shadow-[0_4px_10px_-6px_rgba(237,115,51,0.6),inset_0_1px_0_0_rgba(255,255,255,0.25)] hover:from-[#f58a4e] hover:to-[#ed7333] hover:shadow-[0_6px_14px_-6px_rgba(237,115,51,0.7),inset_0_1px_0_0_rgba(255,255,255,0.3)]',
   secondary: 'bg-blue-50 text-blue-700 hover:bg-blue-100',
   outline: 'bg-surface text-navy-800 shadow-flat hover:bg-silver-50 hover:text-navy-900 hover:shadow-card',
   ghost: 'text-navy-700 hover:bg-silver-100 hover:text-navy-900',
@@ -37,9 +37,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
 const SIZES: Record<ButtonSize, string> = {
   xs: 'h-7 gap-1.5 px-2 text-[11px] font-semibold',
   sm: 'h-8 gap-1.5 px-3 text-[12.5px]',
-  md: 'h-10 gap-2 px-4 text-[13.5px]',
-  lg: 'h-11 gap-2 px-5 text-[14.5px]',
-  icon: 'h-9 w-9 justify-center',
+  md: 'h-9 gap-2 px-3.5 text-[13px]',
+  lg: 'h-10 gap-2 px-4 text-[14px]',
+  icon: 'h-8 w-8 justify-center',
 }
 
 export function Button({

@@ -29,9 +29,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 export function Card({ className, padded = true, variant = 'default', children, ...rest }: CardProps) {
   return (
-    <div className={cn('relative rounded-2xl', VARIANTS[variant], padded && 'p-5', className)} {...rest}>
+    <div className={cn('relative rounded-xl', VARIANTS[variant], padded && 'p-4', className)} {...rest}>
       {variant === 'dark' ? (
-        <span className="sheen pointer-events-none absolute inset-0 rounded-2xl" aria-hidden="true" />
+        <span className="sheen pointer-events-none absolute inset-0 rounded-xl" aria-hidden="true" />
       ) : null}
       {children}
     </div>
@@ -40,7 +40,6 @@ export function Card({ className, padded = true, variant = 'default', children, 
 
 interface CardHeaderProps {
   title: ReactNode
-  subtitle?: ReactNode
   action?: ReactNode
   icon?: ReactNode
   className?: string
@@ -50,13 +49,13 @@ interface CardHeaderProps {
 
 const ACCENTS: Record<string, string> = {
   sapphire: 'from-[#f28c4c] to-[#c4531c]',
-  gold: 'from-gold-400 to-gold-700',
-  emerald: 'from-emerald-500 to-emerald-700',
+  gold: 'from-[#f28c4c] to-[#c4531c]',
+  emerald: 'from-[#f28c4c] to-[#c4531c]',
   rose: 'from-rose-500 to-rose-700',
   none: '',
 }
 
-export function CardHeader({ title, subtitle, action, icon, className, accent = 'none' }: CardHeaderProps) {
+export function CardHeader({ title, action, icon, className, accent = 'none' }: CardHeaderProps) {
   return (
     <div className={cn('flex flex-wrap items-start justify-between gap-3', className)}>
       <div className="flex min-w-0 items-start gap-3">
@@ -72,7 +71,6 @@ export function CardHeader({ title, subtitle, action, icon, className, accent = 
             ) : null}
             {title}
           </h3>
-          {subtitle ? <p className="mt-1 text-xs text-silver-600">{subtitle}</p> : null}
         </div>
       </div>
       {action}

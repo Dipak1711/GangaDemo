@@ -164,7 +164,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
             <Field label="File (PDF, JPG, PNG, DOC)">
               <FilePicker file={file} onPick={(f) => pickFile(f, (x) => { setFile(x); setSameType(null) })} disabled={busy} />
             </Field>
-            <Button type="button" className="h-[42px]" icon={<Plus className="h-4 w-4" />} disabled={!type || !file || busy} loading={busy} onClick={() => void add('check')}>
+            <Button type="button" className="h-9" icon={<Plus className="h-4 w-4" />} disabled={!type || !file || busy} loading={busy} onClick={() => void add('check')}>
               Add Document
             </Button>
           </div>
@@ -256,8 +256,8 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
                                 <FilePicker file={updFile} onPick={(f) => pickFile(f, setUpdFile)} disabled={busy} label="Choose new file" />
                               </Field>
                               <div className="flex gap-2">
-                                <Button variant="outline" className="h-[42px]" onClick={() => setUpdating(null)}>Cancel</Button>
-                                <Button className="h-[42px]" icon={<RefreshCw className="h-4 w-4" />} loading={busy} disabled={busy || (!updFile && updNumber.trim() === (d.number ?? ''))} onClick={() => void saveUpdate()}>Save new version</Button>
+                                <Button variant="outline" className="h-9" onClick={() => setUpdating(null)}>Cancel</Button>
+                                <Button className="h-9" icon={<RefreshCw className="h-4 w-4" />} loading={busy} disabled={busy || (!updFile && updNumber.trim() === (d.number ?? ''))} onClick={() => void saveUpdate()}>Save new version</Button>
                               </div>
                             </div>
                           </div>

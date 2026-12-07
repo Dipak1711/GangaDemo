@@ -133,14 +133,14 @@ export function Modal({ open, onClose, title, subtitle, size = 'md', footer, chi
           if (event.currentTarget.scrollTop !== 0) event.currentTarget.scrollTop = 0
         }}
         className={cn(
-          'relative z-10 my-4 flex w-full flex-col overflow-hidden rounded-3xl bg-surface shadow-modal outline-none sm:my-8',
+          'relative z-10 my-4 flex w-full flex-col overflow-hidden rounded-xl bg-surface shadow-modal outline-none sm:my-8',
           open ? 'animate-slide-up' : 'animate-scale-out',
           SIZES[size],
         )}
       >
-        <header className="relative flex items-start justify-between gap-4 border-b border-silver-200 bg-linear-to-b from-silver-50/80 to-surface px-5 py-4">
+        <header className="relative flex items-start justify-between gap-4 border-b border-silver-200 bg-linear-to-b from-silver-50/80 to-surface px-4 py-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="truncate text-[17px] font-bold tracking-[-0.02em] text-navy-900">
+            <h2 id={titleId} className="truncate text-[15px] font-bold tracking-[-0.02em] text-navy-900">
               {title}
             </h2>
             {subtitle ? <p className="mt-0.5 text-xs text-silver-600">{subtitle}</p> : null}
@@ -155,10 +155,10 @@ export function Modal({ open, onClose, title, subtitle, size = 'md', footer, chi
           </button>
         </header>
 
-        <div className="max-h-[calc(100vh-16rem)] flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        <div className="max-h-[calc(100vh-16rem)] flex-1 overflow-y-auto px-4 py-4">{children}</div>
 
         {footer ? (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-silver-200 bg-silver-50/80 px-5 py-3.5">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-silver-200 bg-silver-50/80 px-4 py-2.5">
             {footer}
           </footer>
         ) : null}

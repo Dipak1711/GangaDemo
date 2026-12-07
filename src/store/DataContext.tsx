@@ -57,10 +57,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(d.history)) for (const h of d.history as Array<{ id?: unknown }>) if (typeof h?.id === 'string') keep.add(h.id)
       }
     }
-    dbRef.current.companies.forEach((c) => { collect(c.documents); collect(c.registrations) })
+    const collectCompany = (c: { documents?: unknown; registrations?: unknown; owners?: unknown }) => {
+      collect(c.documents)
+      collect(c.registrations)
+      if (Array.isArray(c.owners)) c.owners.forEach((o: { documents?: unknown }) => collect(o.documents))
+    }
+    dbRef.current.companies.forEach(collectCompany)
     dbRef.current.branches.forEach((b) => collect(b.documents))
     dbRef.current.departments.forEach((d) => collect(d.documents))
-    dbRef.current.trash.forEach((t) => { collect(t.record.documents); collect(t.record.registrations) })
+    dbRef.current.trash.forEach((t) => collectCompany(t.record))
     pruneFiles(keep).catch(() => { /* file storage unavailable; nothing to clean */ })
   }, [])
 

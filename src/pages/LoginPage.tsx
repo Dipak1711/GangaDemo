@@ -24,10 +24,10 @@ export function LoginPage() {
   }
 
   const features = [
-    { icon: Building2, title: 'Company profile', text: 'Identity, ownership, registrations and documents.' },
-    { icon: Store, title: 'Branches & teams', text: 'Branches, departments and designations.' },
-    { icon: ShieldCheck, title: 'Security & control', text: 'Users, roles, permissions and a full audit trail.' },
-    { icon: Settings2, title: 'Settings', text: 'Financial year, backup and recycle bin.' },
+    { icon: Building2, title: 'Company profile' },
+    { icon: Store, title: 'Branches & teams' },
+    { icon: ShieldCheck, title: 'Security & control' },
+    { icon: Settings2, title: 'Settings' },
   ]
 
   return (
@@ -43,18 +43,15 @@ export function LoginPage() {
         </div>
         <div className="relative max-w-xl">
           <h1 className="text-[40px] leading-[1.08] font-extrabold tracking-[-0.03em]">Manage your company, branches and access from one place.</h1>
-          <p className="mt-4 text-[15px] leading-relaxed text-white/80">{db.companies[0].name} — a working demo of the Ganga ERP. Everything you see comes from live records in this browser.</p>
           <ul className="mt-9 grid gap-4 sm:grid-cols-2">
-            {features.map(({ icon: Icon, title, text }) => (
+            {features.map(({ icon: Icon, title }) => (
               <li key={title} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/20 backdrop-blur">
                 <Icon className="h-5 w-5 text-gold-200" />
                 <p className="mt-2 text-[14px] font-bold">{title}</p>
-                <p className="mt-1 text-[12.5px] leading-snug text-white/75">{text}</p>
               </li>
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-white/60">Demo build · data is stored only in this browser (localStorage).</p>
       </section>
 
       <section className="flex items-center justify-center p-6">
@@ -64,7 +61,6 @@ export function LoginPage() {
             <p className="text-lg font-extrabold text-navy-900">{(db.companies[0].brand || db.companies[0].name)} ERP</p>
           </div>
           <h2 className="text-[26px] font-extrabold tracking-[-0.03em] text-navy-900">Welcome to Ganga</h2>
-          <p className="mt-1.5 text-sm text-silver-600">Sign in to continue to your dashboard.</p>
 
           <div className="mt-7 flex flex-col gap-4">
             <Field label="Username" required>

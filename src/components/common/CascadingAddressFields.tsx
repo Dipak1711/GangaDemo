@@ -70,7 +70,7 @@ function withSaved(list: string[], value: string): string[] {
 }
 
 /** A textarea that grows with its content up to `maxRows`, then scrolls instead of clipping. */
-function GrowingTextarea({ value, maxRows = 5, className, ref: outerRef, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string; maxRows?: number; invalid?: boolean; ref?: Ref<HTMLTextAreaElement> }) {
+export function GrowingTextarea({ value, maxRows = 5, className, ref: outerRef, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string; maxRows?: number; invalid?: boolean; ref?: Ref<HTMLTextAreaElement> }) {
   const ref = useRef<HTMLTextAreaElement | null>(null)
   useLayoutEffect(() => {
     const el = ref.current
@@ -78,7 +78,7 @@ function GrowingTextarea({ value, maxRows = 5, className, ref: outerRef, ...rest
     el.style.height = 'auto'
     const css = getComputedStyle(el)
     const border = el.offsetHeight - el.clientHeight
-    const max = (parseFloat(css.lineHeight) || 22) * maxRows + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + border
+    const max = (parseFloat(css.lineHeight) || 20) * maxRows + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) + border
     const needed = el.scrollHeight + border
     el.style.height = `${Math.min(needed, max)}px`
     el.style.overflowY = needed > max ? 'auto' : 'hidden'
@@ -88,7 +88,7 @@ function GrowingTextarea({ value, maxRows = 5, className, ref: outerRef, ...rest
     if (typeof outerRef === 'function') outerRef(el)
     else if (outerRef) (outerRef as { current: HTMLTextAreaElement | null }).current = el
   }
-  return <Textarea {...rest} ref={setRef} rows={1} value={value} className={cn('min-h-[42px]! resize-none py-[9px]! leading-[22px]! [overflow-wrap:anywhere]', className)} />
+  return <Textarea {...rest} ref={setRef} rows={1} value={value} className={cn('min-h-9! resize-none py-[7px]! leading-[20px]! [overflow-wrap:anywhere]', className)} />
 }
 
 export interface CascadingAddressFieldsProps {
