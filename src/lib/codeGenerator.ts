@@ -1,5 +1,5 @@
 /**
- * Sequential codes for master records (BR01, C001, E001, OWN-01 …).
+ * Sequential codes for master records (BR01, OWN-01 …).
  *
  * The next code is one past the highest number already used with the same
  * prefix, so deleting a record never makes the next code collide with an
@@ -17,10 +17,6 @@ export interface CodeFormat {
 /** Formats used across the app. Keep existing prefixes stable so saved codes keep counting on. */
 export const CODE_FORMATS = {
   branch: { prefix: 'BR', pad: 2 },
-  customer: { prefix: 'C', pad: 3 },
-  vendor: { prefix: 'V', pad: 3 },
-  dealer: { prefix: 'D', pad: 3 },
-  employee: { prefix: 'E', pad: 3 },
   owner: { prefix: 'OWN', pad: 2, separator: '-' },
 } satisfies Record<string, CodeFormat>
 

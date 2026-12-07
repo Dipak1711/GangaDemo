@@ -738,12 +738,6 @@ input[type='number'] {
   background-clip: content-box;
 }
 
-/* Charts should not draw a focus box when clicked. */
-.recharts-wrapper:focus,
-.recharts-surface:focus {
-  outline: none;
-}
-
 /* Surface sheen for elevated dark chrome (hero bands, brand marks).
    NOTE: applied as an overlay element, never on the same node as a
    Tailwind gradient utility this file would out-rank in the cascade. */

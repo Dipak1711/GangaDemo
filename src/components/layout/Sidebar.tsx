@@ -5,7 +5,6 @@ import { NAV_ITEMS, SECTIONS } from '@/config/nav'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
-import { docsOf, lowStockItems } from '@/lib/calc'
 import { cn } from '@/lib/utils'
 
 export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean; onClose: () => void }) {
@@ -14,24 +13,12 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {}
     SECTIONS.forEach((s) => {
-      initial[s.id] = !['main', 'sales', 'purchase'].includes(s.id)
+      initial[s.id] = !['main', 'company'].includes(s.id)
     })
     return initial
   })
 
-  const counts = useMemo<Record<string, number>>(
-    () => ({
-      '/sales/quotations': docsOf(db, 'salesQuotation').filter((d) => d.status === 'Draft' || d.status === 'Sent').length,
-      '/sales/orders': docsOf(db, 'salesOrder').filter((d) => d.status === 'Open').length,
-      '/purchase/orders': docsOf(db, 'purchaseOrder').filter((d) => d.status === 'Open' || d.status === 'Partially Received').length,
-      '/inventory/low-stock': lowStockItems(db).length,
-      '/crm/complaints': db.complaints.filter((c) => c.status === 'Open').length,
-      '/accounts/expenses': db.expenses.filter((e) => e.status === 'Pending').length,
-      '/hr/leave': db.leaves.filter((l) => l.status === 'Pending').length,
-      '/settings/recycle': db.trash.length,
-    }),
-    [db],
-  )
+  const counts = useMemo<Record<string, number>>(() => ({ '/settings/recycle': db.trash.length }), [db])
 
   return (
     <>

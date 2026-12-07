@@ -16,7 +16,7 @@ export interface DropdownCategory {
 }
 
 export const DROPDOWN_CATEGORIES: DropdownCategory[] = [
-  { key: 'documentTypes', label: 'Document Types', description: 'Kinds of documents that can be attached to a party', usedIn: 'Customers, Vendors and Dealers → Documents' },
+  { key: 'documentTypes', label: 'Document Types', description: 'Kinds of documents that can be attached', usedIn: 'My Profile, Branches and Department → Documents' },
   { key: 'companyTypes', label: 'Company Types', description: 'Legal form of a business', usedIn: 'Company Profile → My Profile' },
   { key: 'departments', label: 'Departments', description: 'Department names offered per branch', usedIn: 'Company Profile → Department' },
   { key: 'designations', label: 'Designations', description: 'Job titles offered per department', usedIn: 'Company Profile → Designation' },

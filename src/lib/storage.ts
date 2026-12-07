@@ -24,18 +24,6 @@ export function saveDatabase(db: Database): void {
 }
 
 /**
- * Early sample data gave parties 12-character GSTINs (24AA1234C1Z5), which the
- * 15-character GSTIN check rightly rejects, so those records could never be
- * saved again. Only that exact sample pattern is rewritten; real GSTINs are untouched.
- */
-function repairSampleGstins(db: Database): void {
-  for (const party of db.parties ?? []) {
-    const match = /^24AA(\d{4})C1Z(\d)$/.exec(party.gstin ?? '')
-    if (match) party.gstin = `24AAACA${match[1]}C1Z${match[2]}`
-  }
-}
-
-/**
  * The sample branches (BR01–BR04) gained descriptions, contacts and full
  * addresses. Saved copies get only the fields they don't have yet, and only
  * while their address is still the sample one, so user edits are never replaced.
@@ -50,8 +38,8 @@ function fillSampleBranchDetails(db: Database, seed: Database): void {
   }
 }
 
-/** Fill any collection missing from an older / partial payload with seed defaults. */
-function mergeWithDefaults(parsed: Partial<Database>): Database {
+/** Fill any collection missing from an older / partial payload with seed defaults; unknown ones are dropped. */
+export function mergeWithDefaults(parsed: Partial<Database>): Database {
   const seed = createSeedDatabase()
   const merged = { ...seed } as Record<string, unknown>
   for (const key of Object.keys(seed) as Array<keyof Database>) {
@@ -72,7 +60,8 @@ function mergeWithDefaults(parsed: Partial<Database>): Database {
       if (!(key in parsed.company)) delete out.company[key]
     }
   }
-  repairSampleGstins(out)
+  // Recycle-bin entries of modules that no longer exist could never be restored.
+  out.trash = out.trash.filter((entry) => Array.isArray(merged[entry.collection]))
   fillSampleBranchDetails(out, seed)
   return out
 }
@@ -112,17 +101,6 @@ export function resetDatabase(): Database {
   const seed = createSeedDatabase()
   saveDatabase(seed)
   return seed
-}
-
-/** A database with configuration masters kept but every transaction removed. */
-export function eraseTransactions(db: Database): Database {
-  return {
-    ...db,
-    docs: [], stockMoves: [], serials: [], vouchers: [], expenses: [], workOrders: [], complaints: [], amcs: [],
-    attendance: [], leaves: [], alertLogs: [], trash: [],
-    series: db.series.map((s) => ({ ...s, next: 1 })),
-    items: db.items.map((i) => ({ ...i, openingStock: 0 })),
-  }
 }
 
 export function cloneDatabase(db: Database): Database {

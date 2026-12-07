@@ -12,9 +12,7 @@ import { ConfirmDialog } from '@/components/ui/Modal'
 import { Field, Input } from '@/components/ui/Form'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
-import { CrudPage } from '@/components/Crud'
 import { NAV_ITEMS, SECTIONS } from '@/config/nav'
-import { DOC_META } from '@/lib/docConfig'
 import { formatDateTime, formatNumber } from '@/lib/utils'
 import { strong } from '@/pages/common'
 
@@ -30,37 +28,19 @@ export function ConfigPage() {
   const saveFy = () => {
     if (!fy) return toast.error('Choose the financial year start date.')
     mutate((d) => { d.company.financialYearStart = fy }, { action: 'Updated', entity: 'config', detail: `Financial year starts ${fy}` })
-    toast.success('Financial year updated. Reports now start from this date.')
+    toast.success('Financial year updated.')
   }
   return (
     <>
-      <PageHeader title="ERP Configuration" eyebrow="Settings" icon={<Settings2 className="h-5 w-5" />} description="Financial year and the number series used by every document." />
+      <PageHeader title="ERP Configuration" eyebrow="Settings" icon={<Settings2 className="h-5 w-5" />} description="Financial year and currency." />
       <Card>
-        <CardHeader title="Financial year" subtitle="Reports and opening balances start from this date." accent="sapphire" />
+        <CardHeader title="Financial year" subtitle="The date your accounting year begins." accent="sapphire" />
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <Field label="Financial year starts"><Input type="date" value={fy} onChange={(e) => setFy(e.target.value)} disabled={!canEdit} className="w-52" /></Field>
           <Field label="Currency"><Input value="INR — Indian Rupee (₹)" readOnly className="w-56" /></Field>
           {canEdit ? <Button icon={<Save className="h-4 w-4" />} onClick={saveFy} disabled={fy === db.company.financialYearStart}>Save</Button> : null}
         </div>
       </Card>
-      <CrudPage
-        collection="series" entity="Series" title="Document numbering" description="Prefix, next number and padding for each document series. Changing the next number only affects documents created from now on."
-        labelOf={(r) => `${r.prefix}`}
-        blank={(d) => ({ id: `sr_${Date.now().toString(36)}`, kind: 'salesInvoice', prefix: '', next: 1, pad: 3, _n: d.series.length })}
-        columns={[
-          { key: 'kind', label: 'Document', render: (r) => strong(DOC_META[r.kind as keyof typeof DOC_META]?.label ?? r.kind), text: (r) => r.kind },
-          { key: 'prefix', label: 'Prefix', render: (r) => <span className="font-mono text-xs font-semibold">{r.prefix}</span> },
-          { key: 'next', label: 'Next number', align: 'right' },
-          { key: 'preview', label: 'Next document no', render: (r) => <Badge tone="info">{`${r.prefix}${String(r.next).padStart(r.pad, '0')}`}</Badge>, text: (r) => `${r.prefix}${String(r.next).padStart(r.pad, '0')}` },
-        ]}
-        fields={[
-          { key: 'kind', label: 'Document type', type: 'select', required: true, options: Object.values(DOC_META).map((m) => ({ value: m.kind, label: m.label })), disabled: (_d, isNew) => !isNew },
-          { key: 'prefix', label: 'Prefix', required: true, hint: 'e.g. INV-26-' }, { key: 'next', label: 'Next number', type: 'number', required: true, min: 1 }, { key: 'pad', label: 'Digits', type: 'number', required: true, min: 1 },
-        ]}
-        validate={(d, db2) => (db2.series.some((s) => s.id !== d.id && s.kind === d.kind && s.prefix.toLowerCase() === String(d.prefix).toLowerCase()) ? { prefix: 'This prefix is already used for that document.' } : {})}
-        prepare={(d) => { const { _n: _unused, ...rest } = d; return rest as typeof d }}
-        modalSize="md" pageSize={25}
-      />
     </>
   )
 }
@@ -70,16 +50,15 @@ export function ConfigPage() {
 /* ------------------------------------------------------------------ */
 
 export function DataPage() {
-  const { db, exportJSON, importJSON, reset, eraseData } = useData()
+  const { db, exportJSON, importJSON, reset } = useData()
   const toast = useToast()
   const { canEdit } = useAccess()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [confirm, setConfirm] = useState<'reset' | 'erase' | null>(null)
-  const [typed, setTyped] = useState('')
+  const [confirm, setConfirm] = useState(false)
 
   const counts = useMemo(() => [
-    ['Parties', db.parties.length], ['Items', db.items.length], ['Documents', db.docs.length], ['Vouchers & expenses', db.vouchers.length + db.expenses.length],
-    ['Work orders', db.workOrders.length], ['Employees', db.employees.length], ['Complaints & AMC', db.complaints.length + db.amcs.length], ['Activity entries', db.activity.length],
+    ['Branches', db.branches.length], ['Departments', db.departments.length], ['Designations', db.designations.length], ['Company profiles', db.organizations.length],
+    ['Users', db.users.length], ['Roles', db.roles.length], ['Recycle bin', db.trash.length], ['Activity entries', db.activity.length],
   ] as Array<[string, number]>, [db])
   const size = useMemo(() => `${(new Blob([JSON.stringify(db)]).size / 1024).toFixed(0)} KB`, [db])
 
@@ -90,11 +69,10 @@ export function DataPage() {
     else toast.error(result.error ?? 'Import failed.')
     if (fileRef.current) fileRef.current.value = ''
   }
-  const doConfirm = () => {
-    if (confirm === 'reset') { reset(); toast.success('Demo data restored to the original sample set.') }
-    if (confirm === 'erase') { eraseData(); toast.success('All transactions erased. Masters were kept.') }
-    setConfirm(null)
-    setTyped('')
+  const doReset = () => {
+    reset()
+    toast.success('Demo data restored to the original sample set.')
+    setConfirm(false)
   }
 
   return (
@@ -122,30 +100,21 @@ export function DataPage() {
       </div>
       {canEdit ? (
         <Card className="ring-1 ring-rose-200">
-          <CardHeader title="Danger zone" subtitle="These actions replace what is stored in this browser." icon={<ShieldAlert className="h-4 w-4" />} accent="rose" />
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div className="rounded-xl bg-silver-50 p-4 ring-1 ring-silver-200">
-              <h3 className="text-sm font-bold text-navy-900">Reset demo data</h3>
-              <p className="mt-1 text-xs leading-relaxed text-silver-700">Throws away every change and reloads the original sample business.</p>
-              <Button className="mt-3" variant="outline" icon={<RefreshCw className="h-4 w-4" />} onClick={() => setConfirm('reset')}>Reset to sample data</Button>
-            </div>
-            <div className="rounded-xl bg-rose-50 p-4 ring-1 ring-rose-200">
-              <h3 className="text-sm font-bold text-rose-900">Erase ERP data</h3>
-              <p className="mt-1 text-xs leading-relaxed text-rose-800">Deletes all documents, vouchers, expenses, production, HR and CRM records and zeroes opening stock. Masters (items, parties, taxes) are kept.</p>
-              <Button className="mt-3" variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirm('erase')}>Erase all transactions</Button>
-            </div>
+          <CardHeader title="Danger zone" subtitle="This replaces what is stored in this browser." icon={<ShieldAlert className="h-4 w-4" />} accent="rose" />
+          <div className="mt-4 rounded-xl bg-silver-50 p-4 ring-1 ring-silver-200">
+            <h3 className="text-sm font-bold text-navy-900">Reset demo data</h3>
+            <p className="mt-1 text-xs leading-relaxed text-silver-700">Throws away every change and reloads the original sample company.</p>
+            <Button className="mt-3" variant="outline" icon={<RefreshCw className="h-4 w-4" />} onClick={() => setConfirm(true)}>Reset to sample data</Button>
           </div>
         </Card>
       ) : null}
       <ConfirmDialog
-        open={confirm !== null}
-        title={confirm === 'erase' ? 'Erase all transactions?' : 'Reset to sample data?'}
-        message={confirm === 'erase' ? (
-          <div className="flex flex-col gap-3"><p>This cannot be undone. Export a backup first if you might need the data.</p><Field label="Type ERASE to confirm"><Input value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus /></Field></div>
-        ) : 'Every change you made will be lost and the original demo data restored.'}
-        confirmLabel={confirm === 'erase' ? 'Erase everything' : 'Reset'}
-        onConfirm={() => (confirm === 'erase' && typed !== 'ERASE' ? toast.error('Type ERASE exactly to continue.') : doConfirm())}
-        onCancel={() => { setConfirm(null); setTyped('') }}
+        open={confirm}
+        title="Reset to sample data?"
+        message="Every change you made will be lost and the original demo data restored."
+        confirmLabel="Reset"
+        onConfirm={doReset}
+        onCancel={() => setConfirm(false)}
       />
     </>
   )

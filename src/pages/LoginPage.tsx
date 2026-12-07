@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowRight, Boxes, Factory, Receipt, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Building2, Settings2, ShieldCheck, Store } from 'lucide-react'
 import { useAuth } from '@/store/AuthContext'
 import { useData } from '@/store/DataContext'
 import { Button } from '@/components/ui/Button'
@@ -24,10 +24,10 @@ export function LoginPage() {
   }
 
   const features = [
-    { icon: Receipt, title: 'Quote to cash', text: 'Quotation, order, invoice, delivery and receipts in one flow.' },
-    { icon: Boxes, title: 'Live inventory', text: 'Serial-tracked tractors, spares and low-stock alerts.' },
-    { icon: Factory, title: 'Production & BOM', text: 'Work orders that consume raw material and build finished stock.' },
-    { icon: ShieldCheck, title: 'Accounts & control', text: 'Ledgers, GST, TDS, roles and a full audit trail.' },
+    { icon: Building2, title: 'Company profile', text: 'Identity, ownership, registrations and documents.' },
+    { icon: Store, title: 'Branches & teams', text: 'Branches, departments and designations.' },
+    { icon: ShieldCheck, title: 'Security & control', text: 'Users, roles, permissions and a full audit trail.' },
+    { icon: Settings2, title: 'Settings', text: 'Financial year, backup and recycle bin.' },
   ]
 
   return (
@@ -42,8 +42,8 @@ export function LoginPage() {
           </div>
         </div>
         <div className="relative max-w-xl">
-          <h1 className="text-[40px] leading-[1.08] font-extrabold tracking-[-0.03em]">Run tractors, spares and production from one place.</h1>
-          <p className="mt-4 text-[15px] leading-relaxed text-white/80">{db.company.name} — a complete working demo of the Ganga ERP. Every figure you see is calculated from live records in this browser.</p>
+          <h1 className="text-[40px] leading-[1.08] font-extrabold tracking-[-0.03em]">Manage your company, branches and access from one place.</h1>
+          <p className="mt-4 text-[15px] leading-relaxed text-white/80">{db.company.name} — a working demo of the Ganga ERP. Everything you see comes from live records in this browser.</p>
           <ul className="mt-9 grid gap-4 sm:grid-cols-2">
             {features.map(({ icon: Icon, title, text }) => (
               <li key={title} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/20 backdrop-blur">

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Bell, ChevronDown, Command, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, Building } from 'lucide-react'
+import { ChevronDown, Command, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, Building } from 'lucide-react'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { useClickOutside, useTheme } from '@/hooks'
-import { DOC_META } from '@/lib/docConfig'
-import { docTotal, nameOf, pendingAlerts } from '@/lib/calc'
-import { cn, formatCurrency, formatDate, todayISO } from '@/lib/utils'
+import { NAV_ITEMS } from '@/config/nav'
+import { cn, nameOf } from '@/lib/utils'
 
 interface SearchResult {
   id: string
@@ -24,16 +23,12 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
-  const [bellOpen, setBellOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
   const searchRef = useClickOutside<HTMLDivElement>(() => setSearchOpen(false))
-  const bellRef = useClickOutside<HTMLDivElement>(() => setBellOpen(false))
   const menuRef = useClickOutside<HTMLDivElement>(() => setMenuOpen(false))
 
-  const alerts = useMemo(() => pendingAlerts(db), [db])
-  const urgent = alerts.filter((a) => a.severity === 'high').length
   const org = db.organizations.find((o) => o.id === user?.orgId) ?? db.organizations[0]
 
   useEffect(() => {
@@ -49,18 +44,13 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
   }, [])
 
   const index = useMemo<SearchResult[]>(() => {
-    const out: SearchResult[] = []
-    if (accessFor('masters') !== 'none') {
-      db.parties.forEach((p) =>
-        out.push({ id: p.id, label: p.name, sub: `${p.code} · ${p.city}`, to: p.type === 'Customer' ? '/masters/customers' : p.type === 'Vendor' ? '/masters/vendors' : '/logistics/dealers', group: p.type }),
-      )
-      db.items.forEach((i) => out.push({ id: i.id, label: i.name, sub: `${i.code} · ${formatCurrency(i.sellingRate || i.purchaseRate)}`, to: '/masters/items', group: 'Item' }))
+    const out: SearchResult[] = NAV_ITEMS.filter((n) => accessFor(n.access) !== 'none').map((n) => ({ id: n.to, label: n.label, sub: n.description, to: n.to, group: 'Screen' }))
+    if (accessFor('company') !== 'none') {
+      db.branches.forEach((b) => out.push({ id: b.id, label: b.name, sub: [b.code, b.city].filter(Boolean).join(' · '), to: '/company/branches', group: 'Branch' }))
+      db.departments.forEach((d) => out.push({ id: d.id, label: d.name, sub: nameOf(db.branches, d.branchId), to: '/company/departments', group: 'Department' }))
+      db.designations.forEach((d) => out.push({ id: d.id, label: d.name, sub: [d.person, nameOf(db.departments, d.departmentId)].filter(Boolean).join(' · '), to: '/company/designations', group: 'Designation' }))
     }
-    db.docs.forEach((d) => {
-      const meta = DOC_META[d.kind]
-      if (accessFor(meta.side) === 'none') return
-      out.push({ id: d.id, label: d.no, sub: `${meta.label} · ${nameOf(db.parties, d.partyId)} · ${formatCurrency(docTotal(d, db), true)}`, to: meta.route, group: meta.label })
-    })
+    if (accessFor('admin') !== 'none') db.users.forEach((u) => out.push({ id: u.id, label: u.name, sub: u.username, to: '/admin/users', group: 'User' }))
     return out
   }, [db, accessFor])
 
@@ -126,14 +116,14 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
           aria-expanded={searchOpen && Boolean(query.trim())}
           aria-controls="topbar-search-results"
           aria-autocomplete="list"
-          aria-label="Search parties, items and documents"
+          aria-label="Search screens, branches, departments and users"
           onChange={(e) => {
             setQuery(e.target.value)
             setSearchOpen(true)
           }}
           onFocus={() => setSearchOpen(true)}
           onKeyDown={onSearchKeyDown}
-          placeholder="Search customers, items, invoices…"
+          placeholder="Search screens, branches, users…"
           className="h-11 w-full rounded-[14px] border border-silver-200 bg-silver-50 pr-16 pl-10 text-[16px] text-navy-900 transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-silver-600 hover:border-silver-300 focus:border-blue-500 focus:bg-surface focus:ring-2 focus:ring-blue-100 focus:outline-none sm:text-sm"
         />
         <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border border-silver-200 bg-surface px-1.5 py-0.5 text-[10px] font-semibold text-silver-600 sm:flex">
@@ -189,54 +179,6 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
         >
           {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </button>
-
-        <div ref={bellRef} className="relative">
-          <button
-            type="button"
-            onClick={() => setBellOpen((v) => !v)}
-            aria-expanded={bellOpen}
-            aria-label={`Pending alerts: ${alerts.length}`}
-            className={cn(
-              'hit pressable relative grid h-10 w-10 place-items-center rounded-full border border-silver-200 bg-surface text-navy-700 shadow-flat transition-colors hover:bg-silver-50',
-              urgent > 0 && !bellOpen && 'animate-pulse-ring',
-            )}
-          >
-            <Bell className="h-5 w-5" />
-            {alerts.length > 0 ? (
-              <span className="tnum absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-linear-to-b from-rose-500 to-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-surface">
-                {alerts.length > 9 ? '9+' : alerts.length}
-              </span>
-            ) : null}
-          </button>
-          {bellOpen ? (
-            <div className="animate-pop-in absolute right-0 top-12 z-30 w-[min(380px,calc(100vw-2rem))] origin-top-right overflow-hidden rounded-xl bg-surface shadow-panel">
-              <div className="flex items-center justify-between border-b border-silver-100 bg-silver-50/70 px-4 py-3">
-                <p className="text-[13px] font-bold text-navy-900">Pending alerts</p>
-                <span className="text-xs text-silver-600">{formatDate(todayISO())}</span>
-              </div>
-              {alerts.length === 0 ? (
-                <p className="px-4 py-6 text-center text-sm text-silver-600">Nothing pending. All caught up.</p>
-              ) : (
-                <ul className="max-h-80 divide-y divide-silver-200 overflow-y-auto">
-                  {alerts.slice(0, 7).map((a) => (
-                    <li key={a.id}>
-                      <Link to={a.to} onClick={() => setBellOpen(false)} className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-silver-50">
-                        <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', a.severity === 'high' ? 'bg-rose-500' : a.severity === 'medium' ? 'bg-amber-500' : 'bg-blue-500')} aria-hidden="true" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-medium text-navy-900">{a.label}</span>
-                          <span className="block truncate text-xs text-silver-600">{a.kind} · {a.detail}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <Link to="/logistics/alerts" onClick={() => setBellOpen(false)} className="block border-t border-silver-100 px-4 py-2.5 text-center text-xs font-bold text-blue-700 transition-colors hover:bg-silver-50">
-                Open alert centre ({alerts.length})
-              </Link>
-            </div>
-          ) : null}
-        </div>
 
         <div ref={menuRef} className="relative">
           <button

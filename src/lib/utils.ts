@@ -148,3 +148,8 @@ th,td{border:1px solid #d2d8e3;padding:7px 9px}td.r,th.r{text-align:right}.muted
 </style></head><body>${bodyHTML}<script>window.onload=()=>{window.print()}<\/script></body></html>`)
   frame.document.close()
 }
+
+/** Display name of the record with this id, or a dash. */
+export function nameOf(list: Array<{ id: string; name: string }>, id: string | undefined): string {
+  return list.find((entry) => entry.id === id)?.name ?? '—'
+}

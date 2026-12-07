@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ActivityEntry, CollectionKey, Database } from '@/types'
-import { cloneDatabase, loadDatabase, resetDatabase, saveDatabase, eraseTransactions } from '@/lib/storage'
+import { cloneDatabase, loadDatabase, resetDatabase, saveDatabase, mergeWithDefaults } from '@/lib/storage'
 import { uid } from '@/lib/utils'
 import { pruneFiles } from '@/lib/fileStore'
 
@@ -21,7 +21,6 @@ interface DataContextValue {
   purge: (trashId: string) => void
   setActor: (name: string) => void
   reset: () => void
-  eraseData: () => void
   exportJSON: () => void
   importJSON: (file: File) => Promise<{ ok: boolean; error?: string }>
 }
@@ -54,7 +53,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (Array.isArray(d.history)) for (const h of d.history as Array<{ id?: unknown }>) if (typeof h?.id === 'string') keep.add(h.id)
       }
     }
-    dbRef.current.parties.forEach((p) => collect(p.documents))
     collect(dbRef.current.company.documents)
     dbRef.current.branches.forEach((b) => collect(b.documents))
     dbRef.current.departments.forEach((d) => collect(d.documents))
@@ -147,12 +145,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => apply(resetDatabase()), [apply])
 
-  const eraseData = useCallback(() => {
-    const next = eraseTransactions(dbRef.current)
-    next.activity = [{ id: uid('act'), at: new Date().toISOString(), user: actorRef.current, action: 'System', entity: 'erp', detail: 'All transactions erased' }]
-    apply(next)
-  }, [apply])
-
   const exportJSON = useCallback(() => {
     const blob = new Blob([JSON.stringify(dbRef.current, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -169,10 +161,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async (file: File) => {
       try {
         const parsed = JSON.parse(await file.text()) as Database
-        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.parties) || !Array.isArray(parsed.docs)) {
+        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.branches) || !Array.isArray(parsed.users)) {
           return { ok: false, error: 'That file does not look like a Ganga ERP backup.' }
         }
-        apply(parsed)
+        apply(mergeWithDefaults(parsed))
         return { ok: true }
       } catch {
         return { ok: false, error: 'Could not read that file. Please choose a valid JSON backup.' }
@@ -182,8 +174,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<DataContextValue>(
-    () => ({ db, mutate, upsert, remove, restore, purge, setActor, reset, eraseData, exportJSON, importJSON }),
-    [db, mutate, upsert, remove, restore, purge, setActor, reset, eraseData, exportJSON, importJSON],
+    () => ({ db, mutate, upsert, remove, restore, purge, setActor, reset, exportJSON, importJSON }),
+    [db, mutate, upsert, remove, restore, purge, setActor, reset, exportJSON, importJSON],
   )
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

@@ -151,7 +151,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="My Profile" eyebrow="Company Profile" icon={<Building2 className="h-5 w-5" />} description="Your company's identity. These details print on every invoice, quotation and report."
+      <PageHeader title="My Profile" eyebrow="Company Profile" icon={<Building2 className="h-5 w-5" />} description="Your company's identity. Registration, ownership, documents, contacts and address."
         actions={canEdit ? <><Button variant="outline" disabled={!dirty} onClick={discard}>Discard</Button><Button icon={<Save className="h-4 w-4" />} disabled={!dirty} onClick={save}>Save changes</Button></> : undefined} />
       <fieldset disabled={!canEdit} className="flex min-w-0 flex-col gap-5 border-0 p-0">
 
@@ -259,12 +259,12 @@ export function ProfilePage() {
         </FormSection>
 
         {/* ---------------- Contact ---------------- */}
-        <FormSection title="Contact" description="Department-wise contacts; the first one prints on invoices" icon={<Phone className="h-3.5 w-3.5" />} cols={2} className="shadow-card">
+        <FormSection title="Contact" description="Department-wise contacts; the first one is the primary contact" icon={<Phone className="h-3.5 w-3.5" />} cols={2} className="shadow-card">
           <div className="col-span-full flex flex-col gap-3">
             {errors.contacts ? <p className="field-error text-xs font-medium text-rose-700">{errors.contacts}</p> : null}
             {contacts.map((ct, i) => (
               <div key={ct.id} className={cn('rounded-xl p-3 ring-1', i === 0 ? 'bg-sapphire-50/40 ring-sapphire-200' : 'bg-silver-50 ring-silver-200')}>
-                {i === 0 ? <p className="mb-2 flex items-center gap-2 text-xs text-silver-600"><Badge tone="info">Primary</Badge> Prints on invoices and quotations</p> : null}
+                {i === 0 ? <p className="mb-2 flex items-center gap-2 text-xs text-silver-600"><Badge tone="info">Primary</Badge> Main point of contact</p> : null}
                 <div className="flex items-start gap-2">
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1.4fr_1fr_1fr]">
                   <Field label="Department" required error={errors[`contacts.${i}.department`]}>

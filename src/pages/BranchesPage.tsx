@@ -29,7 +29,7 @@ const sectionOf = (key: string) => (key === 'name' ? 'Branch name' : key.startsW
 /* Card                                                                */
 /* ------------------------------------------------------------------ */
 
-function BranchCard({ branch, departments, employees, onOpen }: { branch: Branch; departments: number; employees: number; onOpen: () => void }) {
+function BranchCard({ branch, departments, onOpen }: { branch: Branch; departments: number; onOpen: () => void }) {
   const b = normalizeBranch(branch)
   const person = b.contacts?.[0]
   const place = [b.city, b.state].filter(Boolean).join(', ')
@@ -59,7 +59,7 @@ function BranchCard({ branch, departments, employees, onOpen }: { branch: Branch
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-silver-200 pt-3">
-        <span className="text-xs text-silver-600">{departments} dept{departments === 1 ? '' : 's'} · {employees} staff{(b.documents?.length ?? 0) ? ` · ${b.documents?.length} doc${b.documents?.length === 1 ? '' : 's'}` : ''}</span>
+        <span className="text-xs text-silver-600">{departments} dept{departments === 1 ? '' : 's'}{(b.documents?.length ?? 0) ? ` · ${b.documents?.length} doc${b.documents?.length === 1 ? '' : 's'}` : ''}</span>
         {/* The whole card is clickable through this button's stretched hit area. */}
         <button type="button" onClick={onOpen} aria-label={`View / Edit ${b.name}`} className="text-xs font-semibold text-sapphire-700 after:absolute after:inset-0 after:rounded-2xl after:content-[''] hover:underline">
           View / Edit →
@@ -242,13 +242,11 @@ export function BranchesPage() {
   const [status, setStatus] = useState<(typeof STATUS_FILTERS)[number]>('All')
   const [editing, setEditing] = useState<{ branch: Branch; isNew: boolean } | null>(null)
 
-  const counts = useMemo(() => {
+  const departmentCounts = useMemo(() => {
     const dept: Record<string, number> = {}
-    const staff: Record<string, number> = {}
     db.departments.forEach((d) => { dept[d.branchId] = (dept[d.branchId] ?? 0) + 1 })
-    db.employees.forEach((e) => { staff[e.branchId] = (staff[e.branchId] ?? 0) + 1 })
-    return { dept, staff }
-  }, [db.departments, db.employees])
+    return dept
+  }, [db.departments])
 
   const shown = db.branches
     .filter((b) => status === 'All' || b.status === status)
@@ -290,7 +288,7 @@ export function BranchesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {shown.map((b) => (
-            <BranchCard key={b.id} branch={b} departments={counts.dept[b.id] ?? 0} employees={counts.staff[b.id] ?? 0} onOpen={() => setEditing({ branch: b, isNew: false })} />
+            <BranchCard key={b.id} branch={b} departments={departmentCounts[b.id] ?? 0} onOpen={() => setEditing({ branch: b, isNew: false })} />
           ))}
           {canEdit && status !== 'Closed' && !query ? (
             <button type="button" onClick={addBranch} className="flex min-h-[248px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-silver-300 text-silver-600 transition-colors hover:border-[#ed7333] hover:bg-[#ed7333]/5 hover:text-[#c4531c]">

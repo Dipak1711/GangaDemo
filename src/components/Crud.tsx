@@ -66,7 +66,7 @@ export interface CrudProps {
   columns: ColumnDef[]
   fields: FieldDef[]
   blank: (db: Database) => Row
-  /** Rows to show (e.g. only customers). */
+  /** Rows to show (a subset of the collection). */
   scope?: (row: Row) => boolean
   labelOf?: (row: Row, db: Database) => string
   filters?: FilterDef[]
