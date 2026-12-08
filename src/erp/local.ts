@@ -111,6 +111,8 @@ const UNIQUE: Record<string, string[]> = {
   storage_locations: ['warehouse_id', 'code'], branch_departments: ['branch_id', 'department_id'],
 }
 const NUMBERED: Record<string, string> = { customers: 'CUS', vendors: 'VEN', items: 'ITM', transporters: 'TRN' }
+// Numbered separately for each company.
+const NUMBERED_PER_COMPANY: Record<string, string> = { leads: 'LEAD', enquiries: 'ENQ', follow_ups: 'FUP', quotations: 'QUO', sales_orders: 'SO' }
 
 function check(store: Store, me: Who, name: string, row: Row) {
   const columns = UNIQUE[name]
@@ -135,6 +137,7 @@ export function insert(name: string, values: Row): Row {
   const me = who()
   const row: Row = { id: newId(), ...values, row_version: 1, created_at: now(), created_by: me.id, updated_at: now() }
   if (NUMBERED[name]) row.code = code(store, name, NUMBERED[name])
+  if (NUMBERED_PER_COMPANY[name]) row.code = code(store, `${name}:${row.company_id}`, NUMBERED_PER_COMPANY[name])
   if (name === 'employees') Object.assign(row, { code: code(store, `employee:${row.company_id}`, 'EMP'), user_id: row.user_id ?? null })
   if (name === 'documents') Object.assign(row, { code: code(store, `document:${row.company_id}`, 'DOC'), owner_id: me.id, archived_at: null })
   if (name === 'employee_assignments') Object.assign(row, { is_primary: true, effective_to: null })
@@ -302,6 +305,9 @@ const SEARCHED: Array<[string, string, string, (row: Row) => string]> = [
   ['items', 'Item', '/items', (r) => r.name],
   ['documents', 'Document', '/documents', (r) => r.title],
   ['tasks', 'Task', '/tasks', (r) => r.title],
+  ['leads', 'Lead', '/leads', (r) => r.name],
+  ['quotations', 'Quotation', '/quotations', (r) => `${r.code} ${r.customer_name}`],
+  ['sales_orders', 'Sales order', '/sales-orders', (r) => `${r.code} ${r.customer_name}`],
 ]
 export function searchIndex(companyId: string) {
   const store = read()
