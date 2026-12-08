@@ -80,6 +80,7 @@ export async function remove(table: string, filters: Filters): Promise<void> {
 export async function rpc<T = any>(name: string, args: Row): Promise<T> {
   if (!supabase) {
     const result = local.rpc(name, args) as T
+    if (name === 'publish_announcement') listener?.('Updated', 'announcements', {})
     if (name.endsWith('_approval')) listener?.(name === 'submit_approval' ? 'Created' : 'Updated', 'approval requests', { name: args.p_title })
     return result
   }

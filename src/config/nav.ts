@@ -3,10 +3,10 @@ import {
   Activity, Archive, Building2, Cog, Database as DatabaseIcon, KeyRound, LayoutDashboard, LayoutGrid, ListOrdered,
   Network, Recycle, Settings2, ShieldCheck, Store, UserCog, UserRoundCheck,
   Bell, Boxes, ClipboardCheck, Coins, FileText, FolderTree, Globe, ListTodo, Map, Package, Percent, Route, Ruler, Shuffle, Truck, UserRound, Users, Warehouse,
-  FileSpreadsheet, MessageSquare, PhoneCall, ShoppingCart, Sprout,
+  FileSpreadsheet, MessageSquare, PhoneCall, ShoppingCart, Sprout, Briefcase, ClipboardList, Megaphone,
 } from 'lucide-react'
 
-export type SectionId = 'main' | 'sales' | 'company' | 'masters' | 'admin' | 'settings'
+export type SectionId = 'main' | 'management' | 'sales' | 'company' | 'masters' | 'admin' | 'settings'
 
 export interface NavItem {
   to: string
@@ -25,6 +25,7 @@ export interface NavSection {
 
 export const SECTIONS: NavSection[] = [
   { id: 'main', title: 'Main Menu', icon: LayoutGrid },
+  { id: 'management', title: 'Management', icon: Briefcase },
   { id: 'sales', title: 'Sales & CRM', icon: ShoppingCart },
   { id: 'company', title: 'Company Profile', icon: Building2 },
   { id: 'masters', title: 'Master Data', icon: Boxes },
@@ -41,6 +42,10 @@ export const NAV_ITEMS: NavItem[] = [
   n('main', 'dashboard', '/approvals', 'Approvals', ClipboardCheck),
   n('main', 'dashboard', '/notifications', 'Notifications', Bell),
   n('main', 'dashboard', '/documents', 'Documents', FileText),
+
+  n('management', 'dashboard', '/management/organisation', 'Organisation', Network),
+  n('management', 'dashboard', '/management/responsibilities', 'Responsibilities', ClipboardList),
+  n('management', 'dashboard', '/management/announcements', 'Announcements', Megaphone),
 
   n('sales', 'dashboard', '/leads', 'Leads', Sprout),
   n('sales', 'dashboard', '/enquiries', 'Enquiries', MessageSquare),

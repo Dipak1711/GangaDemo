@@ -1,5 +1,6 @@
 import type { Database } from '@/types'
 import { createSeedDatabase, DB_VERSION } from '@/lib/seed'
+import { ensureDepartments, upgradeDepartments } from '@/lib/departments'
 import { blankCompany } from '@/lib/company'
 import { CODE_FORMATS, formatCode } from '@/lib/codeGenerator'
 
@@ -76,6 +77,22 @@ function upgradeSingleCompany(saved: Loose): Loose {
   }
 }
 
+/** Employee posts, tasks and documents of the newer screens point at departments too. */
+function relinkModuleData(moved: Map<string, string>): void {
+  const store = storage()
+  const raw = store?.getItem('ganga_erp_m1')
+  if (!store || !raw || !moved.size) return
+  try {
+    const data = JSON.parse(raw) as { tables: Record<string, Array<{ department_id?: string }>> }
+    for (const rows of Object.values(data.tables)) {
+      for (const row of rows) if (row.department_id) row.department_id = moved.get(row.department_id) ?? row.department_id
+    }
+    store.setItem('ganga_erp_m1', JSON.stringify(data))
+  } catch (error) {
+    console.warn('[ganga] Could not move department links', error)
+  }
+}
+
 /** Fill any collection missing from an older / partial payload with seed defaults; unknown ones are dropped. */
 export function mergeWithDefaults(saved: Partial<Database>): Database {
   const parsed = upgradeSingleCompany(saved as Loose) as Partial<Database>
@@ -99,6 +116,9 @@ export function mergeWithDefaults(saved: Partial<Database>): Database {
   // Recycle-bin entries of modules that no longer exist could never be restored.
   out.trash = out.trash.filter((entry) => Array.isArray(merged[entry.collection]))
   fillSampleBranchDetails(out, seed)
+  // Data saved before departments became one A–K list per company.
+  relinkModuleData(upgradeDepartments(out))
+  ensureDepartments(out)
   return out
 }
 

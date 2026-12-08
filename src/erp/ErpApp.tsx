@@ -1,13 +1,14 @@
 /** The Supabase version of the app: sign-in, layout, dashboard and pages. */
 import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, X } from 'lucide-react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { client, list, rpc, type Row } from '@/erp/db'
+import { SignIn } from '@/erp/SignIn'
 import { SessionProvider, useSession } from '@/erp/session'
 import { formatDay, formatWhen, label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { ResourcePage } from '@/erp/resource'
@@ -15,6 +16,7 @@ import { RESOURCES } from '@/erp/resources'
 import { DocumentsPage } from '@/erp/documents'
 import { ApprovalsPage, NotificationsPage, TasksPage } from '@/erp/work'
 import { ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
+import { Sidebar, type NavGroup, type NavEntry } from '@/erp/Sidebar'
 import { cn } from '@/lib/utils'
 
 /* ------------------------------------------------------------------ sign-in */
@@ -30,43 +32,6 @@ function AuthCard({ title, children }: { title: string; children: ReactNode }) {
         {children}
       </div>
     </div>
-  )
-}
-
-function SignIn({ message }: { message?: string }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState(message ?? '')
-  const [info, setInfo] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setInfo('')
-    const { error: failed } = await client().auth.signInWithPassword({ email: email.trim(), password })
-    if (failed) setError(!failed.status || failed.status >= 500 ? 'Could not reach the server.' : failed.status === 429 ? 'Too many attempts. Wait a minute.' : 'Invalid email or password.')
-    setBusy(false)
-  }
-  const forgot = async () => {
-    if (!email.trim()) return setError('Enter your email first.')
-    setError('')
-    const { error: failed } = await client().auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
-    if (failed) setError('Could not send the email. Try again later.')
-    else setInfo('If that account exists, a reset link has been emailed.')
-  }
-
-  return (
-    <AuthCard title="Welcome to Ganga">
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
-        <Field label="Email" required><Input type="email" value={email} autoComplete="username" autoFocus onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password" required error={error}><Input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></Field>
-        {info ? <p className="text-xs font-medium text-emerald-700">{info}</p> : null}
-        <Button type="submit" size="lg" loading={busy} disabled={!email || !password}>Sign in</Button>
-        <button type="button" className="text-sm font-semibold text-sapphire-700 hover:underline" onClick={() => void forgot()}>Forgot password?</button>
-      </form>
-    </AuthCard>
   )
 }
 
@@ -211,36 +176,37 @@ function GlobalSearch() {
 
 /* ------------------------------------------------------------------ layout */
 
-interface NavEntry { to: string; text: string; icon: typeof Bell; show: boolean }
-
 function Shell() {
   const session = useSession()
   const { company, companies, isAdmin, can, canAnywhere, name } = session
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  // the narrow menu is a display preference of this computer
+  const [mini, setMini] = useState(() => localStorage.getItem('ganga.sidebar') === 'mini')
+  const toggleMini = () => { localStorage.setItem('ganga.sidebar', mini ? 'full' : 'mini'); setMini(!mini) }
   const [changing, setChanging] = useState(false)
   const { run } = useAction()
   useEffect(() => { setOpen(false); window.scrollTo({ top: 0 }) }, [location.pathname, location.search])
 
   const allowed = (view?: string, shared?: boolean) => (!view ? true : view === 'admin' ? isAdmin : shared ? canAnywhere(view) : can(view))
   const group = (title: string): NavEntry[] => RESOURCES.filter((r) => r.group === title).map((r) => ({ to: `/${r.key}`, text: r.title, icon: r.icon as typeof Bell, show: allowed(r.view, r.shared) }))
-  const nav: Array<[string, NavEntry[]]> = [
-    ['Main', [
+  const nav: NavGroup[] = [
+    { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
       { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true },
       { to: '/tasks', text: 'Tasks', icon: ListTodo, show: true },
       { to: '/approvals', text: 'Approvals', icon: ClipboardCheck, show: true },
       { to: '/notifications', text: 'Notifications', icon: Bell, show: true },
       { to: '/documents', text: 'Documents', icon: FileText, show: true },
-    ]],
-    ['Organisation', group('Organisation')],
-    ['Master data', group('Master data')],
-    ['Admin', [
+    ] },
+    { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
+    { title: 'Master Data', icon: Boxes, entries: group('Master data') },
+    { title: 'Admin / Security', icon: ShieldCheck, entries: [
       { to: '/users', text: 'Users & access', icon: UserCog, show: isAdmin },
       { to: '/roles', text: 'Roles & permissions', icon: KeyRound, show: isAdmin },
       ...group('Admin'),
       { to: '/activity', text: 'Activity history', icon: Activity, show: can('audit.read') },
       { to: '/settings', text: 'Settings', icon: Settings2, show: isAdmin },
-    ]],
+    ] },
   ]
 
   // Without a company there is nothing to work in yet; an administrator creates the first one.
@@ -248,38 +214,11 @@ function Shell() {
 
   return (
     <div className="app-canvas relative flex min-h-screen">
-      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setOpen(false)} /> : null}
-      <aside className={cn('fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-surface shadow-card transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')} aria-label="Main navigation">
-        <div className="flex items-center gap-2.5 px-4 py-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-linear-to-br from-[#f58a4e] to-[#d9622a] font-black text-white">G</span>
-          <p className="flex-1 text-[15px] font-extrabold text-navy-900">Ganga ERP</p>
-          <button type="button" className="p-1 lg:hidden" aria-label="Close navigation" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
-        </div>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4">
-          {nav.map(([title, entries]) => {
-            const visible = entries.filter((e) => e.show)
-            if (!visible.length) return null
-            return (
-              <div key={title} className="mb-3">
-                <p className="px-1.5 pb-1 text-[10.5px] font-bold tracking-[0.16em] text-silver-500 uppercase">{title}</p>
-                {visible.map(({ to, text, icon: Icon }) => (
-                  <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] font-medium', isActive ? 'bg-linear-to-r from-[#f58a4e] to-[#d9622a] font-semibold text-white' : 'text-silver-700 hover:bg-silver-100 hover:text-navy-900')}>
-                    {({ isActive }) => (
-                      <>
-                        <span className={cn('grid h-7 w-7 place-items-center rounded-lg', isActive ? 'bg-white/25' : 'bg-silver-100 text-navy-700 ring-1 ring-silver-200 ring-inset')}><Icon className="h-4 w-4" /></span>
-                        {text}
-                      </>
-                    )}
-                  </NavLink>
-                ))}
-              </div>
-            )
-          })}
-        </nav>
-      </aside>
+      <Sidebar groups={nav} open={open} mini={mini} onClose={() => setOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-surface/90 px-3 shadow-flat backdrop-blur lg:px-6">
           <button type="button" className="p-1.5 lg:hidden" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+          <button type="button" className="hidden rounded-lg p-1.5 text-navy-700 hover:bg-silver-100 lg:block" aria-label={mini ? 'Widen menu' : 'Narrow menu'} title={mini ? 'Widen menu' : 'Narrow menu'} onClick={toggleMini}><PanelLeft className="h-5 w-5" /></button>
           {company ? <GlobalSearch /> : null}
           <div className="ml-auto flex items-center gap-2">
             {companies.length ? (

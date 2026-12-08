@@ -86,7 +86,42 @@ function UserDetail({ user, onClose, onChanged }: { user: Row; onClose: () => vo
   )
 }
 
+/** The database creates the account and gives the role in one step. */
+const createUser = (v: Row) => rpc('create_user', { p_email: v.email, p_password: v.password, p_name: v.name, p_role: v.role_id, p_company: v.company_id })
+
+function AddUser({ onClose, onAdded }: { onClose: () => void; onAdded: () => Promise<void> }) {
+  const { companies, company } = useSession()
+  const { run, busy } = useAction()
+  const { data, error } = useLoad(() => list('roles', {}, 'name'), [])
+  const [draft, setDraft] = useState<Row>({ company_id: company?.id ?? '' })
+  if (!data) return <Loading error={error} />
+  const complete = ['name', 'email', 'password', 'role_id', 'company_id'].every((key) => String(draft[key] ?? '').trim())
+  const save = async () => {
+    if (await run(() => createUser(draft), 'User added.')) { await onAdded(); onClose() }
+  }
+  return (
+    <Panel title="New user">
+      <Fields
+        draft={draft}
+        onChange={setDraft}
+        fields={[
+          { key: 'name', label: 'Name', required: true },
+          { key: 'email', label: 'Email', required: true },
+          { key: 'password', label: 'Password (8 or more characters)', required: true },
+          { key: 'role_id', label: 'Role', type: 'select', required: true, options: data.map((r): [string, string] => [r.id, r.name]) },
+          { key: 'company_id', label: 'Company', type: 'select', required: true, options: companies.map((c): [string, string] => [c.id, c.name]) },
+        ]}
+      />
+      <div className="mt-3 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>Cancel</Button>
+        <Button loading={busy} disabled={!complete} onClick={() => void save()}>Add user</Button>
+      </div>
+    </Panel>
+  )
+}
+
 export function UsersPage() {
+  const [adding, setAdding] = useState(false)
   const [params, setParams] = useSearchParams()
   const { data, error, reload } = useLoad(() => list('user_profiles', {}, 'email'), [])
   if (!data) return <Loading error={error} />
@@ -94,7 +129,8 @@ export function UsersPage() {
   if (user) return <UserDetail key={`${user.id}:${user.row_version}`} user={user} onClose={() => setParams({})} onChanged={reload} />
   return (
     <>
-      <PageHeader title="Users & access" eyebrow="Admin" icon={<UserCog className="h-5 w-5" />} />
+      <PageHeader title="Users & access" eyebrow="Admin" icon={<UserCog className="h-5 w-5" />} actions={adding ? null : <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add user</Button>} />
+      {adding ? <AddUser onClose={() => setAdding(false)} onAdded={reload} /> : null}
       <Panel>
         <ul className="divide-y divide-silver-200">
           {data.map((u) => (

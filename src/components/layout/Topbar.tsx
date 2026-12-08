@@ -56,7 +56,7 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
     if (accessFor('company') !== 'none') {
       db.companies.forEach((c) => out.push({ id: c.id, label: c.name, sub: [c.code, c.city].filter(Boolean).join(' · '), to: `/company/profile?id=${c.id}`, group: 'Company' }))
       branches.forEach((b) => out.push({ id: b.id, label: b.name, sub: [b.code, b.city].filter(Boolean).join(' · '), to: '/company/branches', group: 'Branch' }))
-      departments.forEach((d) => out.push({ id: d.id, label: d.name, sub: nameOf(branches, d.branchId), to: '/company/departments', group: 'Department' }))
+      departments.forEach((d) => out.push({ id: d.id, label: d.name, sub: d.code, to: '/company/departments', group: 'Department' }))
       designations.forEach((d) => out.push({ id: d.id, label: d.name, sub: [d.person, nameOf(departments, d.departmentId)].filter(Boolean).join(' · '), to: '/company/designations', group: 'Designation' }))
     }
     // Records of the new screens, read only while the search box is in use.

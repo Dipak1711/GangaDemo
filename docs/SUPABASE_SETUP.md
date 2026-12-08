@@ -61,4 +61,12 @@ Sign in as the administrator, then in this order:
 5. **Users & access**: give each user a role in a company and link their employee record.
 6. **Workflows**: add the approval steps.
 
-New sign-in accounts are added in the Supabase dashboard (**Authentication → Users → Add user**). The app cannot create them.
+## 7. Roles and adding users from the app
+
+In **SQL Editor**, run these once, in order:
+
+1. `supabase/run_part3.sql` (files `100` to `104`: Management tables and the five roles).
+2. `supabase/migrations/105_create_user.sql` (lets an administrator add users from the app).
+3. `supabase/create_users.sql`, after typing the passwords in the editor (the first five accounts).
+
+Later accounts are added in the app: **Users & access → Add user**.

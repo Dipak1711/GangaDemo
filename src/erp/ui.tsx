@@ -94,7 +94,7 @@ const TONES: Record<string, string> = {
   grey: 'bg-silver-100 text-silver-700 ring-silver-200',
 }
 const STATUS_TONE: Record<string, keyof typeof TONES> = {
-  active: 'green', open: 'blue', approved: 'green', completed: 'green', submitted: 'blue', resubmitted: 'blue',
+  published: 'green', active: 'green', open: 'blue', approved: 'green', completed: 'green', submitted: 'blue', resubmitted: 'blue',
   in_progress: 'blue', pending: 'orange', on_leave: 'orange', returned: 'orange',
   rejected: 'red', blocked: 'red', disabled: 'red', urgent: 'red', high: 'orange', confidential: 'red',
   closed: 'grey', cancelled: 'grey', archived: 'grey', inactive: 'grey', exited: 'grey',

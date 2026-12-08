@@ -5,6 +5,7 @@ import { uid } from '@/lib/utils'
 import { pruneFiles } from '@/lib/fileStore'
 import { clearModuleData, storedFileKeys } from '@/erp/local'
 import { companyOfRecord } from '@/lib/scope'
+import { ensureDepartments } from '@/lib/departments'
 import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 
 type Row = { id: string }
@@ -80,6 +81,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     <T,>(recipe: (draft: Database) => T, audit?: Audit): T => {
       const draft = cloneDatabase(dbRef.current)
       const result = recipe(draft)
+      ensureDepartments(draft) // a company added just now gets its A–K list
       if (audit) pushAudit(draft, audit)
       apply(draft)
       return result
@@ -133,7 +135,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const record = { ...entry.record } as Record<string, unknown>
       // A record can only go back under a parent that still exists.
       if (entry.collection === 'branches' && !current.companies.some((c) => c.id === record.companyId)) return 'Restore its company first.'
-      if (entry.collection === 'departments' && !current.branches.some((b) => b.id === record.branchId)) return 'Restore its branch first.'
+      if (entry.collection === 'departments' && !current.companies.some((c) => c.id === record.companyId)) return 'Restore its company first.'
       if (entry.collection === 'designations' && !current.departments.some((d) => d.id === record.departmentId)) return 'Restore its department first.'
       // Its ID may have been given to a newer record since it was deleted.
       if (entry.collection === 'companies' && current.companies.some((c) => c.code === record.code)) record.code = nextCode(current.companies.map((c) => c.code), CODE_FORMATS.company)

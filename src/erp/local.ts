@@ -77,7 +77,7 @@ type Who = ReturnType<typeof who>
 const FROM_DEMO: Record<string, (db: Database) => Row[]> = {
   companies: (db) => db.companies,
   branches: (db) => db.branches.map((b) => ({ id: b.id, company_id: b.companyId, name: b.name, code: b.code })),
-  departments: (db) => db.departments.map((d) => ({ id: d.id, company_id: db.branches.find((b) => b.id === d.branchId)?.companyId, branch_id: d.branchId, name: d.name })),
+  departments: (db) => db.departments.map((d) => ({ id: d.id, company_id: d.companyId, branch_ids: d.branchIds, code: d.code, name: d.name })),
   designations: (db) => db.designations.map((d) => ({ id: d.id, company_id: db.branches.find((b) => b.id === d.branchId)?.companyId, department_id: d.departmentId, name: d.name })),
   roles: (db) => db.roles,
   dropdown_items: (db) => db.dropdowns.documentTypes.map((d, i) => ({ id: d.id, list_key: 'documentTypes', label: d.label, active: d.active, sort_order: i })),
@@ -108,7 +108,7 @@ export function list(name: string, filters: Row, order: string | undefined, limi
 const UNIQUE: Record<string, string[]> = {
   units: ['code'], countries: ['name'], states: ['country_id', 'name'], currencies: ['code'], tax_codes: ['code', 'effective_from'],
   workflows: ['company_id', 'name'], workflow_steps: ['workflow_id', 'step_no'], warehouses: ['company_id', 'code'],
-  storage_locations: ['warehouse_id', 'code'], branch_departments: ['branch_id', 'department_id'],
+  storage_locations: ['warehouse_id', 'code'], branch_departments: ['branch_id', 'department_id'], mgmt_department_profiles: ['department_id'],
 }
 const NUMBERED: Record<string, string> = { customers: 'CUS', vendors: 'VEN', items: 'ITM', transporters: 'TRN' }
 // Numbered separately for each company.
@@ -123,7 +123,7 @@ function check(store: Store, me: Who, name: string, row: Row) {
   if (name === 'employees' && row.user_id && table(store, name).some((r) => r.id !== row.id && r.company_id === row.company_id && r.user_id === row.user_id)) fail('That login is already linked to another employee.')
   if (name === 'employee_assignments') {
     const department = me.db.departments.find((d) => d.id === row.department_id)
-    if (department && department.branchId !== row.branch_id) fail('That department is not in the chosen branch.')
+    if (department?.branchIds.length && !department.branchIds.includes(row.branch_id)) fail('That department does not work in the chosen branch.')
   }
 }
 
@@ -138,6 +138,7 @@ export function insert(name: string, values: Row): Row {
   const row: Row = { id: newId(), ...values, row_version: 1, created_at: now(), created_by: me.id, updated_at: now() }
   if (NUMBERED[name]) row.code = code(store, name, NUMBERED[name])
   if (NUMBERED_PER_COMPANY[name]) row.code = code(store, `${name}:${row.company_id}`, NUMBERED_PER_COMPANY[name])
+  if (name === 'mgmt_announcements') row.code = code(store, `${row.kind}:${row.company_id}`, row.kind === 'circular' ? 'CIR' : 'ANN')
   if (name === 'employees') Object.assign(row, { code: code(store, `employee:${row.company_id}`, 'EMP'), user_id: row.user_id ?? null })
   if (name === 'documents') Object.assign(row, { code: code(store, `document:${row.company_id}`, 'DOC'), owner_id: me.id, archived_at: null })
   if (name === 'employee_assignments') Object.assign(row, { is_primary: true, effective_to: null })
@@ -156,6 +157,7 @@ export function update(name: string, filters: Row, values: Row, version?: number
   if (version !== undefined && current.row_version !== version) fail('This record was changed by someone else. Reload and try again.')
   const row: Row = { ...current, ...values, row_version: (current.row_version ?? 0) + 1, updated_at: now() }
   check(store, me, name, row)
+  if (name === 'mgmt_announcements' && current.status !== 'draft' && ['title', 'body', 'department_id', 'expires_on'].some((k) => row[k] !== current[k])) fail('Published text cannot be changed. Archive it and issue a new one.')
   if (name === 'tasks') {
     row.completed_at = row.status === 'completed' ? (row.completed_at ?? now()) : null
     if (row.assigned_to !== current.assigned_to) notify(store, me, row.assigned_to, row.company_id, `Task assigned: ${row.title}`, `/tasks?id=${row.id}`)
@@ -276,6 +278,19 @@ const FUNCTIONS: Record<string, (store: Store, me: Who, args: Row) => unknown> =
   },
 
   log_document_access: () => undefined,
+
+  publish_announcement: (store, me, { p_announcement }) => {
+    const item = table(store, 'mgmt_announcements').find((a) => a.id === p_announcement)
+    if (!item || item.status !== 'draft') return fail('Only a draft can be published.')
+    if (item.expires_on && item.expires_on < now().slice(0, 10)) fail('Expiry date cannot be in the past.')
+    Object.assign(item, { status: 'published', published_at: now(), row_version: item.row_version + 1 })
+    // A department's notice goes to the logins of the employees posted there.
+    const posted = new Set(table(store, 'employee_assignments').filter((a) => !a.effective_to && a.department_id === item.department_id).map((a) => a.employee_id))
+    const logins = new Set(table(store, 'employees').filter((e) => posted.has(e.id)).map((e) => e.user_id))
+    for (const u of me.db.users) {
+      if (u.status === 'Active' && (!item.department_id || logins.has(u.id))) notify(store, me, u.id, item.company_id, `${item.kind === 'circular' ? 'Circular' : 'Announcement'} ${item.code}: ${item.title}`, `/management/announcements?id=${item.id}`)
+    }
+  },
 }
 
 export function rpc(name: string, args: Row): unknown {

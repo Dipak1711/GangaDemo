@@ -59,7 +59,7 @@ function Posts({ employee }: { employee: Row }) {
   const choices = (rows: Row[]): Array<[string, string]> => rows.filter((r) => !r.archived_at).map((r) => [r.id, r.name])
   const fields: FieldDef[] = [
     { key: 'branch_id', label: 'Branch', type: 'select', required: true, options: choices(data.branches) },
-    { key: 'department_id', label: 'Department', type: 'select', required: true, options: choices(data.departments.filter((d) => !d.branch_id || d.branch_id === draft?.branch_id)) },
+    { key: 'department_id', label: 'Department', type: 'select', required: true, options: choices(data.departments.filter((d) => !d.branch_ids?.length || d.branch_ids.includes(draft?.branch_id))) },
     { key: 'designation_id', label: 'Designation', type: 'select', required: true, options: choices(data.designations.filter((d) => !d.department_id || d.department_id === draft?.department_id)) },
     { key: 'reporting_manager_id', label: 'Reporting manager', type: 'select', options: data.employees.filter((e) => e.id !== employee.id && e.status !== 'exited').map((e) => [e.id, person(e)]) },
     { key: 'effective_from', label: 'From date', type: 'date', required: true },

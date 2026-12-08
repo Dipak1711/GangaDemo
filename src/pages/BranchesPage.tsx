@@ -248,7 +248,7 @@ export function BranchesPage() {
 
   const departmentCounts = useMemo(() => {
     const dept: Record<string, number> = {}
-    db.departments.forEach((d) => { dept[d.branchId] = (dept[d.branchId] ?? 0) + 1 })
+    db.departments.forEach((d) => d.branchIds.forEach((id) => { dept[id] = (dept[id] ?? 0) + 1 }))
     return dept
   }, [db.departments])
 

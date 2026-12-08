@@ -2,6 +2,7 @@ import type { Access, Branch, Database, Department, Designation, Role, User } fr
 import { addDaysISO, todayISO } from '@/lib/utils'
 import { seedDropdowns } from '@/lib/dropdowns'
 import { blankCompany } from '@/lib/company'
+import { departmentsFor } from '@/lib/departments'
 
 export const DB_VERSION = 1
 
@@ -72,20 +73,17 @@ export function createSeedDatabase(): Database {
       contacts: [], documents: [], country: 'India', state: 'Gujarat', district: 'Ahmedabad', taluka: 'Ahmedabad City', city: 'Ahmedabad', pin: '380054', address2: '',
     },
   ]
-  const departments: Department[] = [
-    { id: 'dp1', branchId: 'br1', name: 'Sales & Marketing' }, { id: 'dp2', branchId: 'br1', name: 'Purchase' },
-    { id: 'dp3', branchId: 'br1', name: 'Stores & Inventory' }, { id: 'dp4', branchId: 'br2', name: 'Production' },
-    { id: 'dp5', branchId: 'br1', name: 'Accounts & Finance' }, { id: 'dp6', branchId: 'br1', name: 'Human Resources' },
-    { id: 'dp7', branchId: 'br3', name: 'Service & Spares' },
-  ]
+  const departments: Department[] = companies.flatMap((c) => departmentsFor(c.id))
+  const letter = (code: string) => departments.find((d) => d.companyId === 'org1' && d.code === code)!
+  for (const [code, branchIds] of [['B', ['br1']], ['C', ['br2']], ['D', ['br1']], ['E', ['br1']], ['G', ['br1']], ['J', ['br3']]] as Array<[string, string[]]>) letter(code).branchIds = branchIds
   const designations: Designation[] = [
-    { id: 'ds1', branchId: 'br1', departmentId: 'dp1', name: 'Sales Manager', person: 'Priya Shah', contact: '+91 98250 11001' },
-    { id: 'ds2', branchId: 'br1', departmentId: 'dp2', name: 'Purchase Officer', person: 'Kunal Mehta', contact: '+91 98250 11002' },
-    { id: 'ds3', branchId: 'br1', departmentId: 'dp3', name: 'Store Keeper', person: 'Rajesh Solanki', contact: '+91 98250 11003' },
-    { id: 'ds4', branchId: 'br2', departmentId: 'dp4', name: 'Production Supervisor', person: 'Dinesh Vaghela', contact: '+91 98250 11004' },
-    { id: 'ds5', branchId: 'br1', departmentId: 'dp5', name: 'Accountant', person: 'Nirali Joshi', contact: '+91 98250 11005' },
-    { id: 'ds6', branchId: 'br1', departmentId: 'dp6', name: 'HR Executive', person: 'Meera Pandya', contact: '+91 98250 11006' },
-    { id: 'ds7', branchId: 'br3', departmentId: 'dp7', name: 'Service Engineer', person: 'Bharat Chauhan', contact: '+91 98250 11007' },
+    { id: 'ds1', branchId: 'br1', departmentId: letter('B').id, name: 'Sales Manager', person: 'Priya Shah', contact: '+91 98250 11001' },
+    { id: 'ds2', branchId: 'br1', departmentId: letter('D').id, name: 'Purchase Officer', person: 'Kunal Mehta', contact: '+91 98250 11002' },
+    { id: 'ds3', branchId: 'br1', departmentId: letter('D').id, name: 'Store Keeper', person: 'Rajesh Solanki', contact: '+91 98250 11003' },
+    { id: 'ds4', branchId: 'br2', departmentId: letter('C').id, name: 'Production Supervisor', person: 'Dinesh Vaghela', contact: '+91 98250 11004' },
+    { id: 'ds5', branchId: 'br1', departmentId: letter('E').id, name: 'Accountant', person: 'Nirali Joshi', contact: '+91 98250 11005' },
+    { id: 'ds6', branchId: 'br1', departmentId: letter('G').id, name: 'HR Executive', person: 'Meera Pandya', contact: '+91 98250 11006' },
+    { id: 'ds7', branchId: 'br3', departmentId: letter('J').id, name: 'Service Engineer', person: 'Bharat Chauhan', contact: '+91 98250 11007' },
   ]
 
   /* ----------------------------------- admin ----------------------------------- */

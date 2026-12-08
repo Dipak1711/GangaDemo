@@ -122,7 +122,11 @@ export interface BranchContact {
 }
 export interface Department {
   id: ID
-  branchId: ID
+  companyId: ID
+  /** A–K; empty for a department added beyond that list. */
+  code: string
+  /** Branches where the department works. */
+  branchIds: ID[]
   name: string
   documents?: PartyDocument[]
 }
