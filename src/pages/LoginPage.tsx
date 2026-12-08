@@ -4,23 +4,23 @@ import { useAuth } from '@/store/AuthContext'
 import { useData } from '@/store/DataContext'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Form'
+import { supabase } from '@/lib/supabase'
 
 export function LoginPage() {
   const { login } = useAuth()
   const { db } = useData()
-  const [username, setUsername] = useState('admin')
-  const [password, setPassword] = useState('admin123')
+  const [username, setUsername] = useState(supabase ? '' : 'admin')
+  const [password, setPassword] = useState(supabase ? '' : 'admin123')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault()
+    if (busy) return
     setBusy(true)
-    window.setTimeout(() => {
-      const result = login(username, password)
-      if (!result.ok) setError(result.error ?? 'Could not sign in.')
-      setBusy(false)
-    }, 350)
+    const result = await login(username, password).catch(() => ({ ok: false, error: 'Could not sign in.' }))
+    if (!result.ok) setError(result.error ?? 'Could not sign in.')
+    setBusy(false)
   }
 
   const features = [
@@ -55,7 +55,7 @@ export function LoginPage() {
       </section>
 
       <section className="flex items-center justify-center p-6">
-        <form onSubmit={submit} className="w-full max-w-[420px] rounded-3xl bg-surface p-8 shadow-panel" noValidate>
+        <form onSubmit={(e) => void submit(e)} className="w-full max-w-[420px] rounded-3xl bg-surface p-8 shadow-panel" noValidate>
           <div className="mb-7 flex items-center gap-3 lg:hidden">
             <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-linear-to-br from-[#f58a4e] to-[#d9622a] text-lg font-black text-white">G</span>
             <p className="text-lg font-extrabold text-navy-900">{(db.companies[0].brand || db.companies[0].name)} ERP</p>
@@ -63,8 +63,8 @@ export function LoginPage() {
           <h2 className="text-[26px] font-extrabold tracking-[-0.03em] text-navy-900">Welcome to Ganga</h2>
 
           <div className="mt-7 flex flex-col gap-4">
-            <Field label="Username" required>
-              <Input value={username} onChange={(e) => { setUsername(e.target.value); setError('') }} autoComplete="username" autoFocus />
+            <Field label={supabase ? 'Email' : 'Username'} required>
+              <Input type={supabase ? 'email' : 'text'} value={username} onChange={(e) => { setUsername(e.target.value); setError('') }} autoComplete="username" autoFocus />
             </Field>
             <Field label="Password" required error={error}>
               <Input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError('') }} autoComplete="current-password" invalid={Boolean(error)} />
@@ -74,10 +74,12 @@ export function LoginPage() {
             </Button>
           </div>
 
-          <div className="mt-6 rounded-xl bg-silver-50 p-3.5 text-xs leading-relaxed text-silver-700 ring-1 ring-silver-200">
-            <p className="font-bold text-navy-800">Demo accounts</p>
-            <p className="mt-1">admin / admin123 · manager / manager123 · accounts / accounts123 · store / store123 · director / director123</p>
-          </div>
+          {supabase ? null : (
+            <div className="mt-6 rounded-xl bg-silver-50 p-3.5 text-xs leading-relaxed text-silver-700 ring-1 ring-silver-200">
+              <p className="font-bold text-navy-800">Demo accounts</p>
+              <p className="mt-1">admin / admin123 · manager / manager123 · accounts / accounts123 · store / store123 · director / director123</p>
+            </div>
+          )}
         </form>
       </section>
     </div>

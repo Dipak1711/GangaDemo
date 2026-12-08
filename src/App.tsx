@@ -40,8 +40,9 @@ const ROUTES: Array<[string, ComponentType]> = [
   ['/settings/sitemap', L(settings, 'SitemapPage')],
 ]
 
-export default function App(): ReactElement {
-  const { user } = useAuth()
+export default function App(): ReactElement | null {
+  const { user, ready } = useAuth()
+  if (!ready) return null
   if (!user) return <LoginPage />
   return (
     <Routes>
