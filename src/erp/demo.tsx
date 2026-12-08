@@ -8,6 +8,7 @@ import { useData } from '@/store/DataContext'
 import { useCompany } from '@/hooks/useCompany'
 import { ResourcePage } from '@/erp/resource'
 import { RESOURCES } from '@/erp/resources'
+import { SALES_RESOURCES } from '@/erp/sales'
 import { label } from '@/erp/ui'
 
 export function DemoSession() {
@@ -50,6 +51,6 @@ export function DemoSession() {
 }
 
 export function Resource({ name }: { name: string }) {
-  const def = RESOURCES.find((r) => r.key === name)!
+  const def = [...RESOURCES, ...SALES_RESOURCES].find((r) => r.key === name)!
   return <ResourcePage key={name} def={def} />
 }

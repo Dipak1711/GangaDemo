@@ -22,6 +22,7 @@ const settings = () => import('@/pages/SettingsPages')
 const profile = () => import('@/pages/ProfilePage')
 const demo = () => import('@/erp/demo')
 const work = () => import('@/erp/work')
+const sales = () => import('@/erp/sales')
 
 /** Screens shared with the Supabase version, working on browser data here. */
 const DemoSession = L(demo, 'DemoSession')
@@ -31,7 +32,9 @@ const NEW_ROUTES: Array<[string, ComponentType]> = [
   ['/approvals', L(work, 'ApprovalsPage')],
   ['/notifications', L(work, 'NotificationsPage')],
   ['/documents', L(() => import('@/erp/documents'), 'DocumentsPage')],
-  ...['employees', 'workflows', ...MASTERS].map((name): [string, ComponentType] => [`/${name}`, L(demo, 'Resource', { name })]),
+  ['/quotations', L(sales, 'QuotationsPage')],
+  ['/sales-orders', L(sales, 'SalesOrdersPage')],
+  ...['employees', 'workflows', 'leads', 'enquiries', 'follow-ups', ...MASTERS].map((name): [string, ComponentType] => [`/${name}`, L(demo, 'Resource', { name })]),
 ]
 
 const ROUTES: Array<[string, ComponentType]> = [
