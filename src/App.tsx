@@ -20,6 +20,19 @@ const departments = () => import('@/pages/DepartmentPages')
 const admin = () => import('@/pages/AdminPages')
 const settings = () => import('@/pages/SettingsPages')
 const profile = () => import('@/pages/ProfilePage')
+const demo = () => import('@/erp/demo')
+const work = () => import('@/erp/work')
+
+/** Screens shared with the Supabase version, working on browser data here. */
+const DemoSession = L(demo, 'DemoSession')
+const MASTERS = ['customers', 'vendors', 'items', 'categories', 'units', 'conversions', 'warehouses', 'transporters', 'tax-codes', 'countries', 'states', 'currencies']
+const NEW_ROUTES: Array<[string, ComponentType]> = [
+  ['/tasks', L(work, 'TasksPage')],
+  ['/approvals', L(work, 'ApprovalsPage')],
+  ['/notifications', L(work, 'NotificationsPage')],
+  ['/documents', L(() => import('@/erp/documents'), 'DocumentsPage')],
+  ...['employees', 'workflows', ...MASTERS].map((name): [string, ComponentType] => [`/${name}`, L(demo, 'Resource', { name })]),
+]
 
 const ROUTES: Array<[string, ComponentType]> = [
   ['/', L(() => import('@/pages/DashboardPage'), 'DashboardPage')],
@@ -40,9 +53,8 @@ const ROUTES: Array<[string, ComponentType]> = [
   ['/settings/sitemap', L(settings, 'SitemapPage')],
 ]
 
-export default function App(): ReactElement | null {
-  const { user, ready } = useAuth()
-  if (!ready) return null
+export default function App(): ReactElement {
+  const { user } = useAuth()
   if (!user) return <LoginPage />
   return (
     <Routes>
@@ -50,6 +62,11 @@ export default function App(): ReactElement | null {
         {ROUTES.map(([path, Page]) => (
           <Route key={path} path={path} element={<Page />} />
         ))}
+        <Route element={<DemoSession />}>
+          {NEW_ROUTES.map(([path, Page]) => (
+            <Route key={path} path={path} element={<Page />} />
+          ))}
+        </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

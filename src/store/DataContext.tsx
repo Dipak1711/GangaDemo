@@ -3,6 +3,7 @@ import type { ActivityEntry, CollectionKey, Database } from '@/types'
 import { cloneDatabase, loadDatabase, resetDatabase, saveDatabase, mergeWithDefaults } from '@/lib/storage'
 import { uid } from '@/lib/utils'
 import { pruneFiles } from '@/lib/fileStore'
+import { clearModuleData, storedFileKeys } from '@/erp/local'
 import { companyOfRecord } from '@/lib/scope'
 import { CODE_FORMATS, nextCode } from '@/lib/codeGenerator'
 
@@ -66,6 +67,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     dbRef.current.branches.forEach((b) => collect(b.documents))
     dbRef.current.departments.forEach((d) => collect(d.documents))
     dbRef.current.trash.forEach((t) => collectCompany(t.record))
+    storedFileKeys().forEach((key) => keep.add(key))
     pruneFiles(keep).catch(() => { /* file storage unavailable; nothing to clean */ })
   }, [])
 
@@ -165,7 +167,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
     actorRef.current = name
   }, [])
 
-  const reset = useCallback(() => apply(resetDatabase()), [apply])
+  const reset = useCallback(() => {
+    clearModuleData()
+    apply(resetDatabase())
+  }, [apply])
 
   const exportJSON = useCallback(() => {
     const blob = new Blob([JSON.stringify(dbRef.current, null, 2)], { type: 'application/json' })

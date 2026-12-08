@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, X } from 'lucide-react'
 import { NAV_ITEMS, SECTIONS } from '@/config/nav'
 import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { useCompany } from '@/hooks/useCompany'
 import { visibleIn } from '@/lib/scope'
+import { waitingCounts } from '@/erp/local'
 import { AnimatedNumber } from '@/components/ui/AnimatedNumber'
 import { cn } from '@/lib/utils'
 
@@ -22,7 +23,12 @@ export function Sidebar({ open, mini, onClose }: { open: boolean; mini: boolean;
     return initial
   })
 
-  const counts = useMemo<Record<string, number>>(() => ({ '/settings/recycle': db.trash.filter((t) => visibleIn(db, company.id, t)).length }), [db, company.id])
+  const { pathname, search } = useLocation()
+  const counts = useMemo<Record<string, number>>(() => {
+    const waiting = waitingCounts(company.id)
+    return { '/settings/recycle': db.trash.filter((t) => visibleIn(db, company.id, t)).length, '/notifications': waiting.notifications, '/approvals': waiting.approvals }
+    // pathname and search: opening a screen refreshes the counts.
+  }, [db, company.id, pathname, search])
 
   return (
     <>

@@ -5,6 +5,7 @@ import { useData } from '@/store/DataContext'
 import { useAuth } from '@/store/AuthContext'
 import { useClickOutside, useTheme } from '@/hooks'
 import { NAV_ITEMS } from '@/config/nav'
+import { searchIndex } from '@/erp/local'
 import { cn, nameOf } from '@/lib/utils'
 import { useCompany, useSwitchCompany } from '@/hooks/useCompany'
 import { ChangePasswordDialog } from '@/components/common/ChangePasswordDialog'
@@ -58,9 +59,11 @@ export function Topbar({ onMenuClick, onToggleCollapse, mini }: { onMenuClick: (
       departments.forEach((d) => out.push({ id: d.id, label: d.name, sub: nameOf(branches, d.branchId), to: '/company/departments', group: 'Department' }))
       designations.forEach((d) => out.push({ id: d.id, label: d.name, sub: [d.person, nameOf(departments, d.departmentId)].filter(Boolean).join(' · '), to: '/company/designations', group: 'Designation' }))
     }
+    // Records of the new screens, read only while the search box is in use.
+    if (searchOpen) out.push(...searchIndex(company.id))
     if (accessFor('admin') !== 'none') db.users.forEach((u) => out.push({ id: u.id, label: u.name, sub: u.username, to: '/admin/users', group: 'User' }))
     return out
-  }, [db, accessFor, branches, departments, designations])
+  }, [db, accessFor, branches, departments, designations, company.id, searchOpen])
 
   const results = useMemo(() => {
     const term = query.trim().toLowerCase()
