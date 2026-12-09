@@ -7,11 +7,12 @@ import { client } from '@/erp/db'
 import { cn } from '@/lib/utils'
 
 /**
- * Accounts offered as tabs while developing, so they need not be typed. Read from
- * .env.local ("Role|email|password;…"), so no password is in the code, and left
- * out of a built website.
+ * Demo accounts offered as tabs, so they need not be typed. Read from VITE_DEV_LOGINS
+ * ("Role|email|password;…") in .env.local or the host's environment variables, so no
+ * password is in the code. Leave it unset for a real (non-demo) deployment: whatever
+ * it holds is visible to anyone who opens the site.
  */
-const DEV_LOGINS = (import.meta.env.DEV ? String(import.meta.env.VITE_DEV_LOGINS ?? '') : '')
+const DEV_LOGINS = String(import.meta.env.VITE_DEV_LOGINS ?? '')
   .split(';')
   .map((entry) => entry.split('|').map((part) => part.trim()))
   .filter((parts) => parts.length === 3)
