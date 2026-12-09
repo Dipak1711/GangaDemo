@@ -5,6 +5,7 @@
 1. Sign up at supabase.com and choose **New project**.
 2. Region: **Mumbai**. Set a strong database password and keep it safe.
 
+
 ## 2. Create the tables
 
 Open **SQL Editor**, paste the whole file and select **Run**. Run it once.
