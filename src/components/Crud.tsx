@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { CollectionKey, Database } from '@/types'
-import { useData } from '@/store/DataContext'
 import { useToast } from '@/store/ToastContext'
-import { useAccess } from '@/hooks/useAccess'
 import { Button } from '@/components/ui/Button'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -137,26 +135,9 @@ export function revealFirstError() {
 
 export function CrudPage(props: CrudProps) {
   const { source } = props
-  if (source) {
-    const store: Store = { db: source.db, rows: source.rows, save: source.save, remove: source.remove, blocked: source.blocked ?? (() => null), removedMessage: source.removedMessage ?? 'archived' }
-    return <CrudView {...props} store={store} canEdit={source.canEdit} />
-  }
-  return <LegacyCrud {...props} />
-}
-
-function LegacyCrud(props: CrudProps) {
-  const { db, upsert, remove } = useData()
-  const { canEdit } = useAccess()
-  const collection = props.collection
-  const rows = useMemo(() => (db[collection] as unknown as Row[]), [db, collection])
-  const store: Store = {
-    db, rows,
-    save: async (record, _isNew, label) => upsert(collection, record as never, label),
-    remove: async (row, label, entity) => remove(collection, row.id, label, entity),
-    blocked: (row) => inUse(db, String(collection), row.id),
-    removedMessage: 'moved to the recycle bin',
-  }
-  return <CrudView {...props} store={store} canEdit={canEdit} />
+  if (!source) throw new Error('CrudPage needs a source.')
+  const store: Store = { db: source.db, rows: source.rows, save: source.save, remove: source.remove, blocked: source.blocked ?? (() => null), removedMessage: source.removedMessage ?? 'archived' }
+  return <CrudView {...props} store={store} canEdit={source.canEdit} />
 }
 
 function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {

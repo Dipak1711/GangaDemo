@@ -15,17 +15,22 @@ export function SectionTabs({ tabs, children }: { tabs: SectionTab[]; children: 
   return (
     <>
       {visible.length > 1 ? (
-        <nav aria-label="Section pages" className="no-print -mb-1 flex gap-1 overflow-x-auto border-b border-silver-200">
-          {visible.map((t) => (
-            <NavLink
-              key={t.to}
-              to={t.to}
-              aria-current={pathname === t.to ? 'page' : undefined}
-              className={cn('-mb-px shrink-0 border-b-2 px-3 py-2 text-[13px] font-semibold transition-colors', pathname === t.to ? 'border-[#ed7333] text-navy-900' : 'border-transparent text-silver-600 hover:text-navy-900')}
-            >
-              {t.text}
-            </NavLink>
-          ))}
+        <nav aria-label="Section pages" role="tablist" className="no-print flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-silver-100 p-1 ring-1 ring-silver-200">
+          {visible.map((t) => {
+            const active = pathname === t.to
+            return (
+              <NavLink
+                key={t.to}
+                to={t.to}
+                role="tab"
+                aria-selected={active}
+                aria-current={active ? 'page' : undefined}
+                className={cn('shrink-0 rounded-lg px-4 py-1.5 text-[13px] font-semibold transition-colors', active ? 'bg-linear-to-r from-[#f58a4e] via-[#ed7333] to-[#d9622a] text-white shadow-flat' : 'text-silver-700 hover:bg-white hover:text-navy-900')}
+              >
+                {t.text}
+              </NavLink>
+            )
+          })}
         </nav>
       ) : null}
       {children}
