@@ -6,7 +6,7 @@
 2. Region: **Mumbai**. Set a strong database password and keep it safe.
 
 
-## 2. Create the tables
+## 2. Create the table
 
 Open **SQL Editor**, paste the whole file and select **Run**. Run it once.
 
