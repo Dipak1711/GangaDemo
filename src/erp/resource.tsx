@@ -66,6 +66,15 @@ export interface ResourceDef {
   similar?: { rpc: string; args: (draft: Row, record: Row | null) => Row; show: (row: Row) => string }
 }
 
+/** Where the database (migration 97) lets an entry be deleted: master data any time, workflow records only at their first stage. */
+const DELETABLE = new Set(['item_categories', 'units', 'unit_conversions', 'countries', 'states', 'currencies', 'tax_codes', 'transporters', 'warehouses', 'storage_locations', 'designations', 'departments', 'items', 'vendors', 'customers', 'sales_territories'])
+const DELETABLE_EARLY: Record<string, string[]> = {
+  bom_headers: ['draft'], eng_specifications: ['draft'], eng_drawings: ['draft'], prod_plans: ['draft'], prod_orders: ['draft'],
+  sales_quotations: ['draft'], sales_orders: ['draft'], leads: ['new', 'contacted'], enquiries: ['new'], marketing_campaigns: ['planned'],
+  service_cases: ['open'], tenders: ['identified'], dealer_profiles: ['applied'],
+}
+const canDelete = (def: { table: string }, row: Row) => DELETABLE.has(def.table) || Boolean(DELETABLE_EARLY[def.table]?.includes(row.status))
+
 const isArchived = (def: { archive?: string }, row: Row) => (def.archive === 'archived_at' ? Boolean(row.archived_at) : def.archive === 'status' ? row.status === 'archived' : false)
 
 /** Choices for every field that points at another table. */
@@ -268,6 +277,11 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
     if (await run(() => update(def.table, { id: row.id }, values, row.row_version), archived ? 'Restored.' : 'Archived.')) await reload()
   }
 
+  const deleteRow = async (row: Row) => {
+    if (!window.confirm('Delete this record permanently? This cannot be undone. If it is already used elsewhere, archive it instead.')) return
+    if (await run(() => remove(def.table, { id: row.id }), 'Deleted.')) await reload()
+  }
+
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase()
     return (data ?? []).filter((r) => (!def.filter || def.filter(r)) && (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
@@ -320,9 +334,10 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
                 })}
                 {canEdit ? (
                   <Td>
-                    <span className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+                    <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                       <Button size="icon" variant="ghost" className="text-sky-700 hover:bg-sky-50" aria-label="Edit" title="Edit" onClick={() => setParams({ id: row.id })}><Pencil className="h-4 w-4" /></Button>
                       {def.archive ? <Button size="icon" variant="ghost" className={isArchived(def, row) ? 'text-emerald-700 hover:bg-emerald-50' : 'text-amber-700 hover:bg-amber-50'} aria-label={isArchived(def, row) ? 'Restore' : 'Archive'} title={isArchived(def, row) ? 'Restore' : 'Archive'} disabled={busy} onClick={() => void toggleArchive(row)}>{isArchived(def, row) ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button> : null}
+                      {!canDelete(def, row) || def.locked?.(row) ? null : <Button size="icon" variant="ghost" className="text-rose-700 hover:bg-rose-50" aria-label="Delete" title="Delete" disabled={busy} onClick={() => void deleteRow(row)}><Trash2 className="h-4 w-4" /></Button>}
                     </span>
                   </Td>
                 ) : null}
