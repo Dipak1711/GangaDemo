@@ -1,7 +1,7 @@
 /** The Supabase version of the app: sign-in, layout, dashboard and pages. */
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3 } from 'lucide-react'
+import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3, Factory } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -17,6 +17,7 @@ import { DocumentsPage } from '@/erp/documents'
 import { ApprovalsPage, NotificationsPage, TasksPage } from '@/erp/work'
 import { AccessPage, ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
 import { SectionTabs, type SectionTab } from '@/erp/SectionTabs'
+import { productionNav, productionRoutes } from '@/modules/production/nav'
 import { Sidebar, type NavGroup, type NavEntry } from '@/erp/Sidebar'
 import { cn } from '@/lib/utils'
 
@@ -239,6 +240,7 @@ function Shell() {
       { to: '/documents', text: 'Documents', icon: FileText, show: true },
     ] },
     { title: 'Management', icon: Briefcase, entries: MGMT_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
+    { title: 'Engineering & Production', icon: Factory, entries: productionNav(can) },
     { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Master Data', icon: Boxes, entries: group('Master data') },
     { title: 'Admin / Security', icon: ShieldCheck, entries: [
@@ -306,6 +308,7 @@ function Shell() {
                     {can('budget.read') ? <Route path="/management/budgets" element={section('budgets', <BudgetsPage />)} /> : null}
                     {can('budget.approve') ? <Route path="/management/budget-approval" element={section('budget-approval', <BudgetApprovalPage />)} /> : null}
                     {can('management.read') ? <Route path="/management/announcements" element={section('announcements', <AnnouncementsPage />)} /> : null}
+                    {productionRoutes(can)}
                     {RESOURCES.some((r) => r.key === 'companies' && allowed(r.view, r.shared)) ? <Route path="/companies" element={<ProfilePage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'branches' && allowed(r.view, r.shared)) ? <Route path="/branches" element={<BranchesPage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'departments' && allowed(r.view, r.shared)) ? <Route path="/departments" element={<DepartmentsPage />} /> : null}
