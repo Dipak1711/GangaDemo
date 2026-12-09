@@ -1,4 +1,4 @@
--- Department A, Management & Administration: permissions. Run files 100 onwards after files 01 to 52.
+-- Department A, Management & Administration: permissions. Run files 53 onwards after files 01 to 52.
 insert into public.permissions (key, description) values
   ('management.read', 'View management records'),
   ('management.manage', 'Add and edit management records');

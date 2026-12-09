@@ -99,7 +99,7 @@ const STATUS_TONE: Record<string, keyof typeof TONES> = {
   rejected: 'red', blocked: 'red', disabled: 'red', urgent: 'red', high: 'orange', confidential: 'red',
   closed: 'grey', cancelled: 'grey', archived: 'grey', inactive: 'grey', exited: 'grey',
   new: 'blue', contacted: 'blue', qualified: 'orange', converted: 'green', lost: 'red', quoted: 'green',
-  planned: 'orange', done: 'green', draft: 'grey', sent: 'blue', accepted: 'green', confirmed: 'blue', delivered: 'green',
+  superseded: 'grey', not_started: 'grey', on_track: 'green', at_risk: 'orange', delayed: 'red', planned: 'orange', done: 'green', draft: 'grey', sent: 'blue', accepted: 'green', confirmed: 'blue', delivered: 'green',
 }
 export const label = (code: string) => code.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 export function Status({ value }: { value: string }) {

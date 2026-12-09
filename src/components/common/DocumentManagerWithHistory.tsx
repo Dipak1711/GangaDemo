@@ -1,11 +1,11 @@
 import { Fragment, useState } from 'react'
 import { Download, Eye, History, Plus, RefreshCw, Trash2, Wand2 } from 'lucide-react'
 import type { DropdownKey, PartyDocument } from '@/types'
-import { useData } from '@/store/DataContext'
+import { useDocumentTypes } from '@/modules/company/papers'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { Field, Input, Select } from '@/components/ui/Form'
-import { activeLabels, dropdownItems, sameLabel } from '@/lib/dropdowns'
+import { sameLabel } from '@/lib/dropdowns'
 import { formatBytes, MAX_FILE_BYTES } from '@/lib/fileStore'
 import { nextCode } from '@/lib/codeGenerator'
 import { cn, formatDateTime } from '@/lib/utils'
@@ -36,11 +36,9 @@ export interface DocumentManagerWithHistoryProps {
  * upload time move into that document's History, newest version on top.
  */
 export function DocumentManagerWithHistory({ value, onChange, readOnly = false, typesList = 'documentTypes', onPendingChange }: DocumentManagerWithHistoryProps) {
-  const { db } = useData()
   const { actor, toast, pickFile, store, withNewVersion, download } = useDocumentFiles()
   const docs = value ?? []
-  const docTypes = activeLabels(db, typesList)
-  const knownTypes = new Set(dropdownItems(db, typesList).map((i) => i.label))
+  const { active: docTypes, known: knownTypes } = useDocumentTypes(typesList)
 
   // upload bar
   const [picked, setPicked] = useState('')

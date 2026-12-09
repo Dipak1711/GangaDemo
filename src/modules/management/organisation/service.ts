@@ -31,9 +31,10 @@ const activeDepartments = async ({ companyId }: Actor) => (await list('departmen
 export const organisation = {
   async overview(actor: Actor): Promise<Overview> {
     const where = { company_id: actor.companyId }
-    const [departments, branches, profiles, responsibilities, announcements, staff] = await Promise.all([
+    const [departments, branches, links, profiles, responsibilities, announcements, staff] = await Promise.all([
       activeDepartments(actor),
       list('branches', where),
+      list('branch_departments', where),
       list('mgmt_department_profiles', where),
       list('mgmt_responsibilities', where),
       list('mgmt_announcements', where),
@@ -48,7 +49,7 @@ export const organisation = {
         code: d.code ?? '',
         name: d.name,
         headName: fullName(staff.employees.find((e) => e.id === profiles.find((p) => p.department_id === d.id)?.head_employee_id)),
-        branchNames: branches.filter((b) => (d.branch_ids ?? []).includes(b.id)).map((b) => b.name),
+        branchNames: branches.filter((b) => links.some((l) => l.department_id === d.id && l.branch_id === b.id)).map((b) => b.name),
         employeeCount: staff.current.filter((p) => p.department_id === d.id).length,
         responsibilityCount: responsibilities.filter((r) => r.department_id === d.id && !r.archived_at).length,
       })),

@@ -1,12 +1,13 @@
 /** Users and their access, roles, activity history and settings. */
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Activity, KeyRound, Plus, Settings2, UserCog } from 'lucide-react'
+import { Activity, ChevronDown, Eye, EyeOff, KeyRound, LayoutGrid, Lock, Pencil, Plus, Settings2, UserCog } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
 import { PageHeader } from '@/components/ui/Layout'
 import { insert, list, remove, rpc, update, type Row } from '@/erp/db'
 import { useSession } from '@/erp/session'
+import { cn } from '@/lib/utils'
 import { BackLink, Fields, formatWhen, label, Loading, Panel, Status, useAction, useLoad } from '@/erp/ui'
 
 /* ------------------------------------------------------------------ users */
@@ -218,6 +219,154 @@ const changed = (entry: Row) => {
     .map((k) => ({ key: k, from: before[k], to: after[k] }))
 }
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v))
+
+/* ------------------------------------------------------------------ access by page */
+
+type Level = 'hidden' | 'read' | 'write'
+const LEVELS: Array<{ value: Level; label: string; icon: typeof Eye; hint: string; on: string }> = [
+  { value: 'hidden', label: 'Hidden', icon: EyeOff, hint: 'Removed from the menu; the page cannot be opened', on: 'bg-silver-200 text-navy-900' },
+  { value: 'read', label: 'Read', icon: Eye, hint: 'Can open and look, cannot change anything', on: 'bg-sapphire-100 text-sapphire-700' },
+  { value: 'write', label: 'Write', icon: Pencil, hint: 'Can open, enter and change data', on: 'bg-emerald-100 text-emerald-700' },
+]
+
+function Segmented({ value, options, onChange, label }: { value: string; options: typeof LEVELS; onChange: (value: Level) => void; label: string }) {
+  return (
+    <div className="inline-flex rounded-xl bg-silver-100 p-1" role="radiogroup" aria-label={label}>
+      {options.map(({ value: option, label: text, icon: Icon, hint, on }) => (
+        <button key={option} type="button" role="radio" aria-checked={value === option} title={hint} onClick={() => onChange(option)} className={cn('inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors', value === option ? on : 'text-silver-600 hover:text-navy-900')}>
+          <Icon className="h-3.5 w-3.5" />{text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** One role at a time: what it can do on every page. Changes are kept until saved. */
+export function AccessPage() {
+  const { run, busy } = useAction()
+  const { data, error, reload } = useLoad(async () => {
+    const [roles, pages, links, grants] = await Promise.all([list('roles', {}, 'name'), list('app_pages', {}, 'sort_order'), list('page_permissions'), list('role_permissions')])
+    return { roles, pages, links, grants }
+  }, [])
+  const [roleId, setRoleId] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({})
+  const [closed, setClosed] = useState<Record<string, boolean>>({})
+  if (!data) return <Loading error={error} />
+
+  const roles = data.roles.filter((r) => r.name !== 'Administrator')
+  const role = roles.find((r) => r.id === roleId) ?? roles[0]
+  const writeKeys = (page: Row) => data.links.filter((l) => l.page_key === page.key && l.permission_key !== page.read_permission).map((l) => l.permission_key as string)
+  const optionsFor = (page: Row) => LEVELS.filter((l) => (l.value !== 'hidden' || page.read_permission) && (l.value !== 'write' || writeKeys(page).length > 0))
+
+  /** What the database holds now. 'custom' means some, but not all, of the page's write permissions. */
+  const savedLevel = (r: Row, page: Row): string => {
+    const held = new Set(data.grants.filter((g) => g.role_id === r.id).map((g) => g.permission_key as string))
+    const write = writeKeys(page)
+    const readOk = !page.read_permission || held.has(page.read_permission)
+    if (write.length && write.every((k) => held.has(k)) && readOk) return 'write'
+    if (write.some((k) => held.has(k))) return 'custom'
+    return readOk ? 'read' : 'hidden'
+  }
+  const levelOf = (r: Row, page: Row) => drafts[r.id]?.[page.key] ?? savedLevel(r, page)
+  const changed = (r: Row) => data.pages.filter((p) => drafts[r.id]?.[p.key] && drafts[r.id][p.key] !== savedLevel(r, p))
+  const dirty = roles.filter((r) => changed(r).length)
+
+  const setLevel = (page: Row, level: string) => setDrafts((all) => ({ ...all, [role.id]: { ...all[role.id], [page.key]: level } }))
+  // A page that cannot be hidden, or has nothing to write, stays Read.
+  const target = (page: Row, level: Level): Level => (optionsFor(page).some((o) => o.value === level) ? level : 'read')
+  const setMany = (pages: Row[], level: Level) => pages.forEach((page) => setLevel(page, target(page, level)))
+  /** The level every page of the group is at, or '' when they differ. */
+  const groupLevel = (pages: Row[]): string => (['write', 'read', 'hidden'] as Level[]).find((level) => pages.every((page) => levelOf(role, page) === target(page, level))) ?? ''
+  const save = async () => {
+    const done = await run(async () => {
+      for (const r of dirty) for (const page of changed(r)) await rpc('set_role_page_access', { p_role: r.id, p_page: page.key, p_level: drafts[r.id][page.key] })
+    }, 'Access saved.')
+    if (done) { setDrafts({}); await reload() }
+  }
+
+  const counts = { write: 0, read: 0, hidden: 0 }
+  if (role) for (const page of data.pages) { const level = levelOf(role, page); if (level in counts) counts[level as Level] += 1 }
+  const modules = [...new Set(data.pages.map((p) => p.module as string))]
+
+  return (
+    <>
+      <PageHeader title="Access control" eyebrow="Admin" icon={<LayoutGrid className="h-5 w-5" />} />
+      <Panel>
+        <p className="flex items-center gap-2 text-sm text-navy-800"><Lock className="h-4 w-4 shrink-0 text-silver-600" /><span><strong>Administrator</strong> always has full access and cannot be changed, so nobody can lock the administrator out.</span></p>
+      </Panel>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap rounded-xl bg-silver-100 p-1" role="tablist" aria-label="Role">
+          {roles.map((r) => (
+            <button key={r.id} type="button" role="tab" aria-selected={r.id === role?.id} onClick={() => setRoleId(r.id)} className={cn('rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors', r.id === role?.id ? 'bg-surface text-navy-900 shadow-flat' : 'text-silver-600 hover:text-navy-900')}>
+              {r.name}{changed(r).length ? ' •' : ''}
+            </button>
+          ))}
+        </div>
+        {role ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold" aria-live="polite">
+            <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-emerald-700">{counts.write} Write</span>
+            <span className="rounded-full bg-sapphire-100 px-2.5 py-1 text-sapphire-700">{counts.read} Read</span>
+            <span className="rounded-full bg-silver-200 px-2.5 py-1 text-navy-800">{counts.hidden} Hidden</span>
+          </div>
+        ) : null}
+      </div>
+
+      {role ? (
+        <Panel
+          title="Pages"
+          action={
+            <span className="flex items-center gap-3 text-xs text-silver-600">
+              Set all:
+              {LEVELS.map((l) => <button key={l.value} type="button" className="font-semibold text-sapphire-700 hover:underline" onClick={() => setMany(data.pages, l.value)}>{l.label}</button>)}
+            </span>
+          }
+        >
+          {modules.map((module) => {
+            const pages = data.pages.filter((p) => p.module === module)
+            const isClosed = Boolean(closed[module])
+            const tally = { write: 0, read: 0, hidden: 0 }
+            for (const page of pages) { const level = levelOf(role, page); if (level in tally) tally[level as Level] += 1 }
+            return (
+              <div key={module} className="border-b border-silver-200 py-1 last:border-b-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <button type="button" aria-expanded={!isClosed} onClick={() => setClosed((c) => ({ ...c, [module]: !isClosed }))} className="flex items-center gap-2 rounded-lg px-1 py-1 text-left hover:bg-silver-50">
+                    <ChevronDown className={cn('h-4 w-4 shrink-0 text-silver-500 transition-transform', isClosed && '-rotate-90')} />
+                    <span className="text-sm font-bold text-navy-900">{module}</span>
+                    <span className="text-xs text-silver-600">{pages.length} page{pages.length === 1 ? '' : 's'} · {tally.write} Write · {tally.read} Read · {tally.hidden} Hidden</span>
+                  </button>
+                  <Segmented label={`All ${module} pages for ${role.name}`} value={groupLevel(pages)} options={LEVELS} onChange={(value) => setMany(pages, value)} />
+                </div>
+                {isClosed ? null : (
+                  <ul className="mb-2 ml-6 divide-y divide-silver-100 border-l border-silver-200 pl-3">
+                    {pages.map((page) => {
+                      const level = levelOf(role, page)
+                      const note = !page.read_permission ? 'always readable' : writeKeys(page).length === 0 ? 'view-only page' : ''
+                      return (
+                        <li key={page.key} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                          <span className="text-sm font-semibold text-navy-900">{page.title}{note ? <span className="ml-2 text-xs font-normal text-silver-600">{note}</span> : null}{level === 'custom' ? <span className="ml-2 text-xs font-normal text-silver-600">custom</span> : null}</span>
+                          <Segmented label={`${page.title} access for ${role.name}`} value={level} options={optionsFor(page)} onChange={(value) => setLevel(page, value)} />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
+        </Panel>
+      ) : null}
+
+      {dirty.length ? (
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-end gap-3 rounded-xl bg-surface px-4 py-3 shadow-lift ring-1 ring-silver-200" role="status">
+          <span className="mr-auto text-sm text-navy-800">Unsaved changes for <strong>{dirty.map((r) => r.name).join(', ')}</strong></span>
+          <Button variant="outline" disabled={busy} onClick={() => setDrafts({})}>Discard</Button>
+          <Button loading={busy} onClick={() => void save()}>Save changes</Button>
+        </div>
+      ) : null}
+    </>
+  )
+}
 
 export function ActivityPage() {
   const { company } = useSession()

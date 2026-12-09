@@ -80,10 +80,10 @@ export function OrganisationPage() {
   )
   return (
     <>
-      <PageHeader title="Organisation" eyebrow="Management" icon={<Network className="h-5 w-5" />} actions={<Link className="text-sm font-semibold text-sapphire-700 hover:underline" to="/company/profile">Company profile</Link>} />
+      <PageHeader title="Organisation" eyebrow="Management" icon={<Network className="h-5 w-5" />} actions={<Link className="text-sm font-semibold text-sapphire-700 hover:underline" to="/companies">Company profile</Link>} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stat('Branches', data.branchCount, '/company/branches')}
-        {stat('Departments', data.departments.length, '/company/departments')}
+        {stat('Branches', data.branchCount, '/branches')}
+        {stat('Departments', data.departments.length, '/departments')}
         {stat('Employees', data.employeeCount, '/employees')}
         {stat('Current announcements', data.publishedCount, '/management/announcements')}
       </div>

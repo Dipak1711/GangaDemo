@@ -1,7 +1,7 @@
 /** The Supabase version of the app: sign-in, layout, dashboard and pages. */
-import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck } from 'lucide-react'
+import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -15,9 +15,36 @@ import { ResourcePage } from '@/erp/resource'
 import { RESOURCES } from '@/erp/resources'
 import { DocumentsPage } from '@/erp/documents'
 import { ApprovalsPage, NotificationsPage, TasksPage } from '@/erp/work'
-import { ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
+import { AccessPage, ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
+import { SectionTabs, type SectionTab } from '@/erp/SectionTabs'
 import { Sidebar, type NavGroup, type NavEntry } from '@/erp/Sidebar'
 import { cn } from '@/lib/utils'
+
+const OrganisationPage = lazy(() => import('@/modules/management/organisation/pages').then((m) => ({ default: m.OrganisationPage })))
+const ResponsibilitiesPage = lazy(() => import('@/modules/management/organisation/pages').then((m) => ({ default: m.ResponsibilitiesPage })))
+const VisionPage = lazy(() => import('@/modules/management/strategy/pages').then((m) => ({ default: m.VisionPage })))
+const StrategicPlansPage = lazy(() => import('@/modules/management/strategy/pages').then((m) => ({ default: m.StrategicPlansPage })))
+const InitiativesPage = lazy(() => import('@/modules/management/strategy/pages').then((m) => ({ default: m.InitiativesPage })))
+const GoalsPage = lazy(() => import('@/modules/management/goals/pages').then((m) => ({ default: m.GoalsPage })))
+const TargetsPage = lazy(() => import('@/modules/management/goals/pages').then((m) => ({ default: m.TargetsPage })))
+const PerformancePage = lazy(() => import('@/modules/management/performance/pages').then((m) => ({ default: m.PerformancePage })))
+const ReviewsPage = lazy(() => import('@/modules/management/performance/pages').then((m) => ({ default: m.ReviewsPage })))
+const MeetingsPage = lazy(() => import('@/modules/management/meetings/pages').then((m) => ({ default: m.MeetingsPage })))
+const DecisionsPage = lazy(() => import('@/modules/management/meetings/pages').then((m) => ({ default: m.DecisionsPage })))
+const PoliciesPage = lazy(() => import('@/modules/management/policies/pages').then((m) => ({ default: m.PoliciesPage })))
+const PolicyApprovalPage = lazy(() => import('@/modules/management/policies/pages').then((m) => ({ default: m.PolicyApprovalPage })))
+const RisksPage = lazy(() => import('@/modules/management/risks/pages').then((m) => ({ default: m.RisksPage })))
+const IssuesPage = lazy(() => import('@/modules/management/risks/pages').then((m) => ({ default: m.IssuesPage })))
+const DropdownListsPage = lazy(() => import('@/modules/company/DropdownListsPage').then((m) => ({ default: m.DropdownListsPage })))
+const BranchesPage = lazy(() => import('@/modules/company/BranchesPage').then((m) => ({ default: m.BranchesPage })))
+const DepartmentsPage = lazy(() => import('@/modules/company/OrgPages').then((m) => ({ default: m.DepartmentsPage })))
+const DesignationsPage = lazy(() => import('@/modules/company/OrgPages').then((m) => ({ default: m.DesignationsPage })))
+const ProfilePage = lazy(() => import('@/modules/company/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const BudgetsPage = lazy(() => import('@/modules/management/budgets/pages').then((m) => ({ default: m.BudgetsPage })))
+const BudgetApprovalPage = lazy(() => import('@/modules/management/budgets/pages').then((m) => ({ default: m.BudgetApprovalPage })))
+const MgmtDashboardPage = lazy(() => import('@/modules/management/dashboard/pages').then((m) => ({ default: m.MgmtDashboardPage })))
+const MgmtReportsPage = lazy(() => import('@/modules/management/dashboard/pages').then((m) => ({ default: m.MgmtReportsPage })))
+const AnnouncementsPage = lazy(() => import('@/modules/management/organisation/pages').then((m) => ({ default: m.AnnouncementsPage })))
 
 /* ------------------------------------------------------------------ sign-in */
 
@@ -190,6 +217,19 @@ function Shell() {
 
   const allowed = (view?: string, shared?: boolean) => (!view ? true : view === 'admin' ? isAdmin : shared ? canAnywhere(view) : can(view))
   const group = (title: string): NavEntry[] => RESOURCES.filter((r) => r.group === title).map((r) => ({ to: `/${r.key}`, text: r.title, icon: r.icon as typeof Bell, show: allowed(r.view, r.shared) }))
+  const tab = (to: string, text: string, show: boolean): SectionTab => ({ to: `/management/${to}`, text, show })
+  const MGMT_SECTIONS = [
+    { text: 'Organisation', icon: Network, tabs: [tab('organisation', 'Organisation', can('management.read')), tab('responsibilities', 'Responsibilities', can('management.read')), tab('announcements', 'Announcements', can('management.read'))] },
+    { text: 'Strategy', icon: Target, tabs: [tab('vision', 'Vision and mission', can('strategy.read')), tab('plans', 'Strategic plans', can('strategy.read')), tab('initiatives', 'Initiatives', can('strategy.read'))] },
+    { text: 'Goals', icon: Crosshair, tabs: [tab('goals', 'Goals', can('goals.read')), tab('targets', 'Targets', can('goals.read'))] },
+    { text: 'Performance', icon: Activity, tabs: [tab('performance', 'Department performance', can('perf.read')), tab('reviews', 'Reviews', can('perf.read'))] },
+    { text: 'Meetings', icon: CalendarClock, tabs: [tab('meetings', 'Meetings', can('meeting.read')), tab('decisions', 'Decisions and actions', can('meeting.read'))] },
+    { text: 'Policies', icon: FileText, tabs: [tab('policies', 'Policies and SOPs', can('policy.read')), tab('policy-approval', 'Approval', can('policy.approve'))] },
+    { text: 'Risks and issues', icon: ShieldAlert, tabs: [tab('risks', 'Risks', can('risk.read')), tab('issues', 'Issues', can('issue.read'))] },
+    { text: 'Budgets', icon: Landmark, tabs: [tab('budgets', 'Budgets', can('budget.read')), tab('budget-approval', 'Approval', can('budget.approve'))] },
+    { text: 'Dashboard and reports', icon: BarChart3, tabs: [tab('dashboard', 'Dashboard', can('dashboard.read')), tab('reports', 'Reports', can('report.read'))] },
+  ]
+  const section = (path: string, element: ReactNode) => <SectionTabs tabs={MGMT_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/management/${path}`))!.tabs}>{element}</SectionTabs>
   const nav: NavGroup[] = [
     { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
       { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true },
@@ -198,10 +238,12 @@ function Shell() {
       { to: '/notifications', text: 'Notifications', icon: Bell, show: true },
       { to: '/documents', text: 'Documents', icon: FileText, show: true },
     ] },
+    { title: 'Management', icon: Briefcase, entries: MGMT_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
     { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Master Data', icon: Boxes, entries: group('Master data') },
     { title: 'Admin / Security', icon: ShieldCheck, entries: [
       { to: '/users', text: 'Users & access', icon: UserCog, show: isAdmin },
+      { to: '/access', text: 'Access control', icon: LayoutGrid, show: isAdmin },
       { to: '/roles', text: 'Roles & permissions', icon: KeyRound, show: isAdmin },
       ...group('Admin'),
       { to: '/activity', text: 'Activity history', icon: Activity, show: can('audit.read') },
@@ -244,8 +286,34 @@ function Shell() {
                     <Route path="/approvals" element={<ApprovalsPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/documents" element={<DocumentsPage />} />
-                    {RESOURCES.filter((r) => allowed(r.view, r.shared)).map((r) => <Route key={r.key} path={`/${r.key}`} element={<ResourcePage key={r.key} def={r} />} />)}
+                    {can('management.read') ? <Route path="/management/organisation" element={section('organisation', <OrganisationPage />)} /> : null}
+                    {can('management.read') ? <Route path="/management/responsibilities" element={section('responsibilities', <ResponsibilitiesPage />)} /> : null}
+                    {can('strategy.read') ? <Route path="/management/vision" element={section('vision', <VisionPage />)} /> : null}
+                    {can('strategy.read') ? <Route path="/management/plans" element={section('plans', <StrategicPlansPage />)} /> : null}
+                    {can('strategy.read') ? <Route path="/management/initiatives" element={section('initiatives', <InitiativesPage />)} /> : null}
+                    {can('goals.read') ? <Route path="/management/goals" element={section('goals', <GoalsPage />)} /> : null}
+                    {can('goals.read') ? <Route path="/management/targets" element={section('targets', <TargetsPage />)} /> : null}
+                    {can('perf.read') ? <Route path="/management/performance" element={section('performance', <PerformancePage />)} /> : null}
+                    {can('perf.read') ? <Route path="/management/reviews" element={section('reviews', <ReviewsPage />)} /> : null}
+                    {can('meeting.read') ? <Route path="/management/meetings" element={section('meetings', <MeetingsPage />)} /> : null}
+                    {can('meeting.read') ? <Route path="/management/decisions" element={section('decisions', <DecisionsPage />)} /> : null}
+                    {can('policy.read') ? <Route path="/management/policies" element={section('policies', <PoliciesPage />)} /> : null}
+                    {can('policy.approve') ? <Route path="/management/policy-approval" element={section('policy-approval', <PolicyApprovalPage />)} /> : null}
+                    {can('risk.read') ? <Route path="/management/risks" element={section('risks', <RisksPage />)} /> : null}
+                    {can('issue.read') ? <Route path="/management/issues" element={section('issues', <IssuesPage />)} /> : null}
+                    {can('dashboard.read') ? <Route path="/management/dashboard" element={section('dashboard', <MgmtDashboardPage />)} /> : null}
+                    {can('report.read') ? <Route path="/management/reports" element={section('reports', <MgmtReportsPage />)} /> : null}
+                    {can('budget.read') ? <Route path="/management/budgets" element={section('budgets', <BudgetsPage />)} /> : null}
+                    {can('budget.approve') ? <Route path="/management/budget-approval" element={section('budget-approval', <BudgetApprovalPage />)} /> : null}
+                    {can('management.read') ? <Route path="/management/announcements" element={section('announcements', <AnnouncementsPage />)} /> : null}
+                    {RESOURCES.some((r) => r.key === 'companies' && allowed(r.view, r.shared)) ? <Route path="/companies" element={<ProfilePage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'branches' && allowed(r.view, r.shared)) ? <Route path="/branches" element={<BranchesPage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'departments' && allowed(r.view, r.shared)) ? <Route path="/departments" element={<DepartmentsPage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'designations' && allowed(r.view, r.shared)) ? <Route path="/designations" element={<DesignationsPage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'dropdowns' && allowed(r.view, r.shared)) ? <Route path="/dropdowns" element={<DropdownListsPage />} /> : null}
+                    {RESOURCES.filter((r) => !['dropdowns', 'companies', 'branches', 'departments', 'designations'].includes(r.key) && allowed(r.view, r.shared)).map((r) => <Route key={r.key} path={`/${r.key}`} element={<ResourcePage key={r.key} def={r} />} />)}
                     {isAdmin ? <Route path="/users" element={<UsersPage />} /> : null}
+                    {isAdmin ? <Route path="/access" element={<AccessPage />} /> : null}
                     {isAdmin ? <Route path="/roles" element={<RolesPage />} /> : null}
                     {isAdmin ? <Route path="/settings" element={<SettingsPage />} /> : null}
                     {can('audit.read') ? <Route path="/activity" element={<ActivityPage />} /> : null}

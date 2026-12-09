@@ -28,6 +28,6 @@ export function companyScope(db: Database, companyId: string) {
   return {
     branches,
     departments: db.departments.filter((d) => d.companyId === companyId),
-    designations: db.designations.filter((d) => ids.has(d.branchId)),
+    designations: db.designations.filter((d) => !d.branchId || ids.has(d.branchId)),
   }
 }

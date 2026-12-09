@@ -65,8 +65,11 @@ Sign in as the administrator, then in this order:
 
 In **SQL Editor**, run these once, in order:
 
-1. `supabase/run_part3.sql` (files `100` to `104`: Management tables and the five roles).
-2. `supabase/migrations/105_create_user.sql` (lets an administrator add users from the app).
+1. `supabase/run_part3.sql` (files `53` to `57`: Management tables and the five roles).
+2. `supabase/migrations/58_create_user.sql` (lets an administrator add users from the app).
 3. `supabase/create_users.sql`, after typing the passwords in the editor (the first five accounts).
+4. `supabase/migrations/59_access_pages.sql` (the Access control page list).
+5. `supabase/run_part4.sql` (files `60` to `68`: Strategic Planning). Run once.
+6. `supabase/run_part5.sql` (69 to 71: Goals), `run_part6.sql` (72 to 75: Performance), `run_part7.sql` to `run_part9.sql` (76 to 82: Meetings, Policies, Risks and Issues), `run_part10.sql` (83 and 84: Budgets), `run_part11.sql` (85 and 86: Dashboard and Reports), `run_part12.sql` (87 and 88: records inside records). Run each once, in order.
 
 Later accounts are added in the app: **Users & access → Add user**.

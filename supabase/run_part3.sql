@@ -1,8 +1,8 @@
--- Files 100 to 104, for a project that already has files 01 to 52. Run once.
+-- Files 53 to 57, for a project that already has files 01 to 52. Run once.
 begin;
 
--- ===== 100_mgmt_setup.sql =====
--- Department A, Management & Administration: permissions. Run files 100 onwards after files 01 to 52.
+-- ===== 53_mgmt_setup.sql =====
+-- Department A, Management & Administration: permissions. Run files 53 onwards after files 01 to 52.
 insert into public.permissions (key, description) values
   ('management.read', 'View management records'),
   ('management.manage', 'Add and edit management records');
@@ -17,7 +17,7 @@ from (values
 ) as g (role_name, permission_key)
 join public.roles r on r.name = g.role_name;
 
--- ===== 101_mgmt_department_profiles.sql =====
+-- ===== 54_mgmt_department_profiles.sql =====
 -- Table: mgmt_department_profiles (head and purpose of a department; the department itself belongs to the Foundation)
 create table public.mgmt_department_profiles (
   id uuid primary key default gen_random_uuid(),
@@ -47,7 +47,7 @@ create policy change on public.mgmt_department_profiles for update to authentica
 
 create trigger audit after insert or update or delete on public.mgmt_department_profiles for each row execute function private.audit();
 
--- ===== 102_mgmt_responsibilities.sql =====
+-- ===== 55_mgmt_responsibilities.sql =====
 -- Table: mgmt_responsibilities (administrative responsibilities; archived, never removed)
 create table public.mgmt_responsibilities (
   id uuid primary key default gen_random_uuid(),
@@ -81,7 +81,7 @@ create policy change on public.mgmt_responsibilities for update to authenticated
 
 create trigger audit after insert or update or delete on public.mgmt_responsibilities for each row execute function private.audit();
 
--- ===== 103_mgmt_announcements.sql =====
+-- ===== 56_mgmt_announcements.sql =====
 -- Table: mgmt_announcements (announcements and circulars: draft, then published, then archived)
 create table public.mgmt_announcements (
   id uuid primary key default gen_random_uuid(),
@@ -171,7 +171,7 @@ create policy change on public.mgmt_announcements for update to authenticated us
 
 create trigger audit after insert or update or delete on public.mgmt_announcements for each row execute function private.audit();
 
--- ===== 104_app_roles.sql =====
+-- ===== 57_app_roles.sql =====
 -- The application's five roles. All have full access for now; only the Administrator manages users and roles.
 update public.roles set name = 'Administrator', description = 'Full access, including users and roles' where name = 'ERP Administrator';
 

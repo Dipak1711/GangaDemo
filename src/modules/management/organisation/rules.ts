@@ -1,4 +1,4 @@
-/** Validation and status rules. The database repeats them (supabase/migrations, files 100 onwards). */
+/** Validation and status rules. The database repeats them (supabase/migrations, files 53 onwards). */
 import type { Announcement, Responsibility } from './types'
 
 export type Errors = Record<string, string>

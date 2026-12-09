@@ -9,6 +9,8 @@ export interface NavEntry {
   text: string
   icon: LucideIcon
   show: boolean
+  /** Other paths that belong to this entry (its tabs), so it stays highlighted on them. */
+  also?: string[]
 }
 
 export interface NavGroup {
@@ -22,7 +24,9 @@ export interface NavGroup {
 export function Sidebar({ groups, open, mini, onClose }: { groups: NavGroup[]; open: boolean; mini: boolean; onClose: () => void }) {
   const { pathname } = useLocation()
   // Only what the user has clicked is remembered; otherwise the section of the current screen is open too.
-  const [chosen, setChosen] = useState<Record<string, boolean>>({})
+  // The choice is kept on this computer.
+  const [chosen, setChosen] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('ganga.nav') ?? '{}') } catch { return {} } })
+  const choose = (title: string, value: boolean) => setChosen((c) => { const next = { ...c, [title]: value }; localStorage.setItem('ganga.nav', JSON.stringify(next)); return next })
 
   return (
     <>
@@ -52,14 +56,14 @@ export function Sidebar({ groups, open, mini, onClose }: { groups: NavGroup[]; o
           {groups.map((group) => {
             const items = group.entries.filter((e) => e.show)
             if (!items.length) return null
-            const here = items.some((e) => e.to === pathname)
+            const here = items.some((e) => e.to === pathname || e.also?.includes(pathname))
             const isClosed = !(chosen[group.title] ?? (group.open || here))
             const GroupIcon = group.icon
             return (
               <div key={group.title} className="mb-1.5">
                 <button
                   type="button"
-                  onClick={() => setChosen((c) => ({ ...c, [group.title]: isClosed }))}
+                  onClick={() => choose(group.title, isClosed)}
                   aria-expanded={!isClosed}
                   className={cn('pressable flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-silver-100 dark:hover:bg-white/[0.06]', mini && 'lg:hidden')}
                 >
@@ -71,7 +75,7 @@ export function Sidebar({ groups, open, mini, onClose }: { groups: NavGroup[]; o
                 <div className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]', !isClosed || mini ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')} aria-hidden={isClosed && !mini ? true : undefined}>
                   <div className="min-h-0 overflow-hidden">
                     <ul className={cn('mt-0.5 mb-1.5 ml-[19px] flex flex-col gap-0.5 border-l border-blue-100 pl-2.5', mini && 'lg:mt-1 lg:mb-1.5 lg:ml-0 lg:items-center lg:gap-1 lg:border-l-0 lg:pl-0')}>
-                      {items.map(({ to, text, icon: Icon }) => (
+                      {items.map(({ to, text, icon: Icon, also }) => (
                         <li key={to} className={cn(mini && 'lg:w-full')}>
                           <NavLink
                             to={to}
@@ -79,20 +83,20 @@ export function Sidebar({ groups, open, mini, onClose }: { groups: NavGroup[]; o
                             onClick={onClose}
                             title={text}
                             tabIndex={isClosed && !mini ? -1 : undefined}
-                            className={({ isActive }) => cn(
+                            className={({ isActive: exact }) => { const isActive = exact || Boolean(also?.includes(pathname)); return cn(
                               'group relative flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] font-medium transition-[background-color,color,translate,box-shadow] duration-200 ease-out',
                               isActive ? 'bg-linear-to-r from-[#f58a4e] via-[#ed7333] to-[#d9622a] font-semibold text-white shadow-flat' : 'text-silver-700 hover:translate-x-0.5 hover:bg-silver-100 hover:text-navy-900 dark:hover:bg-white/[0.06]',
                               mini && 'lg:h-9 lg:justify-center lg:px-0',
-                            )}
+                            ) }}
                           >
-                            {({ isActive }) => (
+                            {({ isActive: exact }) => { const isActive = exact || Boolean(also?.includes(pathname)); return (
                               <>
                                 <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-[transform,background-color] duration-200 group-hover:scale-105', isActive ? 'bg-white/25 text-white' : 'bg-silver-100 text-navy-700 ring-1 ring-inset ring-silver-200')}>
                                   <Icon className="h-4 w-4" />
                                 </span>
                                 <span className={cn('flex-1 truncate', mini && 'lg:hidden')}>{text}</span>
                               </>
-                            )}
+                            ) }}
                           </NavLink>
                         </li>
                       ))}
