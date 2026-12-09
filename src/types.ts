@@ -122,7 +122,11 @@ export interface BranchContact {
 }
 export interface Department {
   id: ID
-  branchId: ID
+  companyId: ID
+  /** A–K; empty for a department added beyond that list. */
+  code: string
+  /** Branches where the department works. */
+  branchIds: ID[]
   name: string
   documents?: PartyDocument[]
 }
@@ -178,6 +182,8 @@ export interface RegistrationEntry extends PartyDocument {
 
 /** A document slot (e.g. "PAN Card") holding its current file plus every earlier version. */
 export interface PartyDocument {
+  /** The stored document this entry came from (Supabase); missing until first saved. */
+  docId?: ID
   /** Key of the stored file (IndexedDB). Missing on entries saved before files were kept. */
   id?: ID
   type: string

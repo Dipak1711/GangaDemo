@@ -7,8 +7,8 @@ import type { CollectionKey, Database } from '@/types'
 export function companyOfRecord(db: Database, collection: CollectionKey, record: object): string | undefined {
   const r = record as { id?: string; companyId?: string; branchId?: string }
   if (collection === 'companies') return r.id
-  if (collection === 'branches') return r.companyId
-  if (collection === 'departments' || collection === 'designations') return db.branches.find((b) => b.id === r.branchId)?.companyId
+  if (collection === 'branches' || collection === 'departments') return r.companyId
+  if (collection === 'designations') return db.branches.find((b) => b.id === r.branchId)?.companyId
   return undefined
 }
 
@@ -27,7 +27,7 @@ export function companyScope(db: Database, companyId: string) {
   const ids = new Set(branches.map((b) => b.id))
   return {
     branches,
-    departments: db.departments.filter((d) => ids.has(d.branchId)),
-    designations: db.designations.filter((d) => ids.has(d.branchId)),
+    departments: db.departments.filter((d) => d.companyId === companyId),
+    designations: db.designations.filter((d) => !d.branchId || ids.has(d.branchId)),
   }
 }

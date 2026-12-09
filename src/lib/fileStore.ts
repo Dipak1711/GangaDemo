@@ -47,7 +47,16 @@ function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRe
 }
 
 export const saveFile = (id: string, file: Blob) => run('readwrite', (s) => s.put(file, id)).then(() => undefined)
-export const loadFile = (id: string) => run<Blob | undefined>('readonly', (s) => s.get(id) as IDBRequest<Blob | undefined>)
+/** Files of saved documents are fetched from Supabase ("sb:" + storage path); files just chosen are still in the browser. */
+export async function loadFile(id: string): Promise<Blob | undefined> {
+  if (id.startsWith('sb:')) {
+    const { fileUrl } = await import('@/erp/db')
+    const response = await fetch(await fileUrl(id.slice(3)))
+    if (!response.ok) throw new Error('Could not open the file.')
+    return response.blob()
+  }
+  return run<Blob | undefined>('readonly', (s) => s.get(id) as IDBRequest<Blob | undefined>)
+}
 export const deleteFile = (id: string) => run('readwrite', (s) => s.delete(id)).then(() => undefined)
 
 /** Remove stored files that no record points at any more (cancelled forms, purged records, data resets). */

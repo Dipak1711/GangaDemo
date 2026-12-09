@@ -13,15 +13,17 @@ const status: FieldDef = { key: 'status', label: 'Status', type: 'select', requi
 const statusColumn = { label: 'Status', key: 'status', render: (r: Row) => <Status value={r.status} /> }
 const col = (key: string, label: string) => ({ key, label })
 const byName = (r: Row) => r.name
-const itemTypes = opts('product', 'raw_material', 'packing_material', 'consumable')
+const itemTypes = opts('product', 'semi_finished', 'raw_material', 'packing_material', 'consumable')
 
 const address = [text('address1', 'Address line 1', { full: true }), text('address2', 'Address line 2', { full: true }), text('city', 'City / village'), text('taluka', 'Taluka'), text('district', 'District'), text('state', 'State'), text('country', 'Country'), text('pin', 'PIN code')]
 const contactFields = [text('name', 'Name', { required: true }), text('designation', 'Designation'), text('email', 'Email', { type: 'email' }), text('phone', 'Phone')]
 const addressFields = [text('label', 'Label'), text('address', 'Address'), text('city', 'City'), text('state', 'State'), text('country', 'Country'), text('pin', 'PIN code')]
 
-const master = (def: Omit<ResourceDef, 'group' | 'view' | 'create' | 'edit' | 'shared' | 'order'> & { order?: string }): ResourceDef => ({
-  group: 'Master data', view: 'master.read', create: 'master.manage', edit: 'master.manage', shared: true, order: 'name', ...def,
-})
+/** Each master page has its own permissions, such as customers.read and customers.manage. */
+const master = (def: Omit<ResourceDef, 'group' | 'view' | 'create' | 'edit' | 'shared' | 'order'> & { order?: string }): ResourceDef => {
+  const permission = def.key.replace(/-/g, '_')
+  return { group: 'Master data', view: `${permission}.read`, create: `${permission}.manage`, edit: `${permission}.manage`, shared: true, order: 'name', ...def }
+}
 
 const partyFields: FieldDef[] = [
   nameField, text('category', 'Category'), text('gstin', 'GSTIN / tax number'), text('pan', 'PAN'), text('email', 'Email', { type: 'email' }), text('phone', 'Phone'),
@@ -33,7 +35,7 @@ const partyColumns = [col('name', 'Name'), col('code', 'Code'), col('city', 'Cit
 export const RESOURCES: ResourceDef[] = [
   /* ---------------------------------------------------------- organisation */
   {
-    key: 'companies', table: 'companies', title: 'Companies', singular: 'Company', icon: Building2, group: 'Organisation', order: 'code',
+    key: 'companies', table: 'companies', title: 'My Profile', singular: 'Company', icon: Building2, group: 'Organisation', order: 'code',
     create: 'company.create', edit: 'company.update', archive: 'archived_at',
     columns: [col('name', 'Name'), col('code', 'Code'), col('company_type', 'Type'), col('city', 'City')],
     fields: [
@@ -65,13 +67,13 @@ export const RESOURCES: ResourceDef[] = [
     extra: ({ record }) => <DocumentPanel companyId={record.company_id} entityType="branch" entityId={record.id} />,
   },
   {
-    key: 'departments', table: 'departments', title: 'Departments', singular: 'Department', icon: Network, group: 'Organisation', companyOwned: true, order: 'code',
+    key: 'departments', table: 'departments', title: 'Department', singular: 'Department', icon: Network, group: 'Organisation', companyOwned: true, order: 'code',
     create: 'department.manage', edit: 'department.manage', archive: 'archived_at',
     columns: [col('name', 'Name'), col('code', 'Code'), { key: 'parent_id', label: 'Under', render: (r, n) => (r.parent_id ? n('parent_id', r.parent_id) : '—') }],
     fields: [nameField, text('code', 'Letter or code'), { key: 'parent_id', label: 'Sub-department of', ref: { table: 'departments', label: byName, companyOnly: true } }],
   },
   {
-    key: 'designations', table: 'designations', title: 'Designations', singular: 'Designation', icon: UserRoundCheck, group: 'Organisation', companyOwned: true, order: 'level',
+    key: 'designations', table: 'designations', title: 'Designation', singular: 'Designation', icon: UserRoundCheck, group: 'Organisation', companyOwned: true, order: 'level',
     create: 'designation.manage', edit: 'designation.manage', archive: 'archived_at',
     columns: [col('name', 'Name'), col('level', 'Level')],
     fields: [nameField, text('level', 'Level (smaller is senior)', { type: 'number', required: true })],
@@ -115,7 +117,7 @@ export const RESOURCES: ResourceDef[] = [
     fields: [{ key: 'from_unit_id', label: 'From unit', required: true, ref: { table: 'units', label: byName } }, text('factor', 'Factor', { type: 'number', required: true }), { key: 'to_unit_id', label: 'To unit', required: true, ref: { table: 'units', label: byName } }] }),
   {
     key: 'warehouses', table: 'warehouses', title: 'Warehouses', singular: 'Warehouse', icon: Warehouse, group: 'Master data', companyOwned: true, order: 'code',
-    create: 'master.manage', edit: 'master.manage', archive: 'status', columns: [col('name', 'Name'), col('code', 'Code'), statusColumn],
+    create: 'warehouses.manage', edit: 'warehouses.manage', archive: 'status', columns: [col('name', 'Name'), col('code', 'Code'), statusColumn],
     fields: [text('code', 'Code', { required: true }), nameField, { key: 'branch_id', label: 'Branch', ref: { table: 'branches', label: byName, companyOnly: true } },
       { key: 'status', label: 'Status', type: 'select', required: true, options: opts('active', 'inactive', 'archived') }, text('address', 'Address', { type: 'textarea', full: true })],
     defaults: { status: 'active' },

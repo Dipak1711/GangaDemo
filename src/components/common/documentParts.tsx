@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Download, Eye, FileText, History, Image as ImageIcon, Paperclip, X } from 'lucide-react'
 import type { DocumentVersion, PartyDocument } from '@/types'
-import { useAuth } from '@/store/AuthContext'
+import { useSession } from '@/erp/session'
 import { useToast } from '@/store/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -140,9 +140,9 @@ export const versionLabel = (doc: PartyDocument, v: number | 'current') => (v ==
 
 /** Validate, store, download and version files, attributing changes to the signed-in user. */
 export function useDocumentFiles() {
-  const { user } = useAuth()
+  const { name } = useSession()
   const toast = useToast()
-  const actor = user?.name ?? 'Unknown'
+  const actor = name || 'Unknown'
 
   /** Accepts PDF, JPG, PNG and Word files up to the size limit; tells the user otherwise. */
   const pickFile = (f: File | null, apply: (f: File | null) => void) => {

@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Download, FileSpreadsheet, FileText, Files, Paperclip } from 'lucide-react'
-import type { Company } from '@/types'
-import { useData } from '@/store/DataContext'
+import type { Company, Database } from '@/types'
 import { useToast } from '@/store/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
@@ -28,8 +27,7 @@ function Warning({ children }: { children: ReactNode }) {
   return <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 ring-1 ring-amber-200">{children}</p>
 }
 
-export function DownloadProfileDialog({ company, onClose }: { company: Company; onClose: () => void }) {
-  const { db, mutate } = useData()
+export function DownloadProfileDialog({ company, db, onClose }: { company: Company; db: Database; onClose: () => void }) {
   const toast = useToast()
   const [format, setFormat] = useState<ExportFormat>('pdf')
   const [documentsChosen, setDocumentsChosen] = useState(false)
@@ -53,7 +51,6 @@ export function DownloadProfileDialog({ company, onClose }: { company: Company; 
       link.click()
       link.remove()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
-      mutate(() => {}, { action: 'System', entity: 'companies', detail: `${company.code} profile downloaded (${format === 'pdf' ? 'PDF' : 'Excel'}${withDocuments ? ', with documents' : ''})`, companyId: company.id })
       if (leftOut.length) toast.error(`Downloaded, but not included in the PDF: ${leftOut.join(', ')}.`)
       else toast.success(`${file.name} downloaded.`)
       onClose()

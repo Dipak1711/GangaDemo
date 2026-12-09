@@ -1,21 +1,51 @@
 /** The Supabase version of the app: sign-in, layout, dashboard and pages. */
-import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, X } from 'lucide-react'
+import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3, Factory } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Modal } from '@/components/ui/Modal'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { client, list, rpc, type Row } from '@/erp/db'
+import { SignIn } from '@/erp/SignIn'
 import { SessionProvider, useSession } from '@/erp/session'
 import { formatDay, formatWhen, label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { ResourcePage } from '@/erp/resource'
 import { RESOURCES } from '@/erp/resources'
 import { DocumentsPage } from '@/erp/documents'
 import { ApprovalsPage, NotificationsPage, TasksPage } from '@/erp/work'
-import { ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
+import { AccessPage, ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
+import { SectionTabs, type SectionTab } from '@/erp/SectionTabs'
+import { productionNav, productionRoutes } from '@/modules/production/nav'
+import { Sidebar, type NavGroup, type NavEntry } from '@/erp/Sidebar'
 import { cn } from '@/lib/utils'
+
+const OrganisationPage = lazy(() => import('@/modules/management/organisation/pages').then((m) => ({ default: m.OrganisationPage })))
+const ResponsibilitiesPage = lazy(() => import('@/modules/management/organisation/pages').then((m) => ({ default: m.ResponsibilitiesPage })))
+const VisionPage = lazy(() => import('@/modules/management/strategy/pages').then((m) => ({ default: m.VisionPage })))
+const StrategicPlansPage = lazy(() => import('@/modules/management/strategy/pages').then((m) => ({ default: m.StrategicPlansPage })))
+const InitiativesPage = lazy(() => import('@/modules/management/strategy/pages').then((m) => ({ default: m.InitiativesPage })))
+const GoalsPage = lazy(() => import('@/modules/management/goals/pages').then((m) => ({ default: m.GoalsPage })))
+const TargetsPage = lazy(() => import('@/modules/management/goals/pages').then((m) => ({ default: m.TargetsPage })))
+const PerformancePage = lazy(() => import('@/modules/management/performance/pages').then((m) => ({ default: m.PerformancePage })))
+const ReviewsPage = lazy(() => import('@/modules/management/performance/pages').then((m) => ({ default: m.ReviewsPage })))
+const MeetingsPage = lazy(() => import('@/modules/management/meetings/pages').then((m) => ({ default: m.MeetingsPage })))
+const DecisionsPage = lazy(() => import('@/modules/management/meetings/pages').then((m) => ({ default: m.DecisionsPage })))
+const PoliciesPage = lazy(() => import('@/modules/management/policies/pages').then((m) => ({ default: m.PoliciesPage })))
+const PolicyApprovalPage = lazy(() => import('@/modules/management/policies/pages').then((m) => ({ default: m.PolicyApprovalPage })))
+const RisksPage = lazy(() => import('@/modules/management/risks/pages').then((m) => ({ default: m.RisksPage })))
+const IssuesPage = lazy(() => import('@/modules/management/risks/pages').then((m) => ({ default: m.IssuesPage })))
+const DropdownListsPage = lazy(() => import('@/modules/company/DropdownListsPage').then((m) => ({ default: m.DropdownListsPage })))
+const BranchesPage = lazy(() => import('@/modules/company/BranchesPage').then((m) => ({ default: m.BranchesPage })))
+const DepartmentsPage = lazy(() => import('@/modules/company/OrgPages').then((m) => ({ default: m.DepartmentsPage })))
+const DesignationsPage = lazy(() => import('@/modules/company/OrgPages').then((m) => ({ default: m.DesignationsPage })))
+const ProfilePage = lazy(() => import('@/modules/company/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const BudgetsPage = lazy(() => import('@/modules/management/budgets/pages').then((m) => ({ default: m.BudgetsPage })))
+const BudgetApprovalPage = lazy(() => import('@/modules/management/budgets/pages').then((m) => ({ default: m.BudgetApprovalPage })))
+const MgmtDashboardPage = lazy(() => import('@/modules/management/dashboard/pages').then((m) => ({ default: m.MgmtDashboardPage })))
+const MgmtReportsPage = lazy(() => import('@/modules/management/dashboard/pages').then((m) => ({ default: m.MgmtReportsPage })))
+const AnnouncementsPage = lazy(() => import('@/modules/management/organisation/pages').then((m) => ({ default: m.AnnouncementsPage })))
 
 /* ------------------------------------------------------------------ sign-in */
 
@@ -30,43 +60,6 @@ function AuthCard({ title, children }: { title: string; children: ReactNode }) {
         {children}
       </div>
     </div>
-  )
-}
-
-function SignIn({ message }: { message?: string }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState(message ?? '')
-  const [info, setInfo] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    setInfo('')
-    const { error: failed } = await client().auth.signInWithPassword({ email: email.trim(), password })
-    if (failed) setError(!failed.status || failed.status >= 500 ? 'Could not reach the server.' : failed.status === 429 ? 'Too many attempts. Wait a minute.' : 'Invalid email or password.')
-    setBusy(false)
-  }
-  const forgot = async () => {
-    if (!email.trim()) return setError('Enter your email first.')
-    setError('')
-    const { error: failed } = await client().auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
-    if (failed) setError('Could not send the email. Try again later.')
-    else setInfo('If that account exists, a reset link has been emailed.')
-  }
-
-  return (
-    <AuthCard title="Welcome to Ganga">
-      <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
-        <Field label="Email" required><Input type="email" value={email} autoComplete="username" autoFocus onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password" required error={error}><Input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></Field>
-        {info ? <p className="text-xs font-medium text-emerald-700">{info}</p> : null}
-        <Button type="submit" size="lg" loading={busy} disabled={!email || !password}>Sign in</Button>
-        <button type="button" className="text-sm font-semibold text-sapphire-700 hover:underline" onClick={() => void forgot()}>Forgot password?</button>
-      </form>
-    </AuthCard>
   )
 }
 
@@ -211,36 +204,53 @@ function GlobalSearch() {
 
 /* ------------------------------------------------------------------ layout */
 
-interface NavEntry { to: string; text: string; icon: typeof Bell; show: boolean }
-
 function Shell() {
   const session = useSession()
   const { company, companies, isAdmin, can, canAnywhere, name } = session
   const location = useLocation()
   const [open, setOpen] = useState(false)
+  // the narrow menu is a display preference of this computer
+  const [mini, setMini] = useState(() => localStorage.getItem('ganga.sidebar') === 'mini')
+  const toggleMini = () => { localStorage.setItem('ganga.sidebar', mini ? 'full' : 'mini'); setMini(!mini) }
   const [changing, setChanging] = useState(false)
   const { run } = useAction()
   useEffect(() => { setOpen(false); window.scrollTo({ top: 0 }) }, [location.pathname, location.search])
 
   const allowed = (view?: string, shared?: boolean) => (!view ? true : view === 'admin' ? isAdmin : shared ? canAnywhere(view) : can(view))
   const group = (title: string): NavEntry[] => RESOURCES.filter((r) => r.group === title).map((r) => ({ to: `/${r.key}`, text: r.title, icon: r.icon as typeof Bell, show: allowed(r.view, r.shared) }))
-  const nav: Array<[string, NavEntry[]]> = [
-    ['Main', [
+  const tab = (to: string, text: string, show: boolean): SectionTab => ({ to: `/management/${to}`, text, show })
+  const MGMT_SECTIONS = [
+    { text: 'Organisation', icon: Network, tabs: [tab('organisation', 'Organisation', can('management.read')), tab('responsibilities', 'Responsibilities', can('management.read')), tab('announcements', 'Announcements', can('management.read'))] },
+    { text: 'Strategy', icon: Target, tabs: [tab('vision', 'Vision and mission', can('strategy.read')), tab('plans', 'Strategic plans', can('strategy.read')), tab('initiatives', 'Initiatives', can('strategy.read'))] },
+    { text: 'Goals', icon: Crosshair, tabs: [tab('goals', 'Goals', can('goals.read')), tab('targets', 'Targets', can('goals.read'))] },
+    { text: 'Performance', icon: Activity, tabs: [tab('performance', 'Department performance', can('perf.read')), tab('reviews', 'Reviews', can('perf.read'))] },
+    { text: 'Meetings', icon: CalendarClock, tabs: [tab('meetings', 'Meetings', can('meeting.read')), tab('decisions', 'Decisions and actions', can('meeting.read'))] },
+    { text: 'Policies', icon: FileText, tabs: [tab('policies', 'Policies and SOPs', can('policy.read')), tab('policy-approval', 'Approval', can('policy.approve'))] },
+    { text: 'Risks and issues', icon: ShieldAlert, tabs: [tab('risks', 'Risks', can('risk.read')), tab('issues', 'Issues', can('issue.read'))] },
+    { text: 'Budgets', icon: Landmark, tabs: [tab('budgets', 'Budgets', can('budget.read')), tab('budget-approval', 'Approval', can('budget.approve'))] },
+    { text: 'Dashboard and reports', icon: BarChart3, tabs: [tab('dashboard', 'Dashboard', can('dashboard.read')), tab('reports', 'Reports', can('report.read'))] },
+  ]
+  const section = (path: string, element: ReactNode) => <SectionTabs tabs={MGMT_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/management/${path}`))!.tabs}>{element}</SectionTabs>
+  const nav: NavGroup[] = [
+    { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
       { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true },
       { to: '/tasks', text: 'Tasks', icon: ListTodo, show: true },
       { to: '/approvals', text: 'Approvals', icon: ClipboardCheck, show: true },
       { to: '/notifications', text: 'Notifications', icon: Bell, show: true },
       { to: '/documents', text: 'Documents', icon: FileText, show: true },
-    ]],
-    ['Organisation', group('Organisation')],
-    ['Master data', group('Master data')],
-    ['Admin', [
+    ] },
+    { title: 'Management', icon: Briefcase, entries: MGMT_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
+    { title: 'Engineering & Production', icon: Factory, entries: productionNav(can) },
+    { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
+    { title: 'Master Data', icon: Boxes, entries: group('Master data') },
+    { title: 'Admin / Security', icon: ShieldCheck, entries: [
       { to: '/users', text: 'Users & access', icon: UserCog, show: isAdmin },
+      { to: '/access', text: 'Access control', icon: LayoutGrid, show: isAdmin },
       { to: '/roles', text: 'Roles & permissions', icon: KeyRound, show: isAdmin },
       ...group('Admin'),
       { to: '/activity', text: 'Activity history', icon: Activity, show: can('audit.read') },
       { to: '/settings', text: 'Settings', icon: Settings2, show: isAdmin },
-    ]],
+    ] },
   ]
 
   // Without a company there is nothing to work in yet; an administrator creates the first one.
@@ -248,38 +258,11 @@ function Shell() {
 
   return (
     <div className="app-canvas relative flex min-h-screen">
-      {open ? <button type="button" aria-label="Close menu" className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setOpen(false)} /> : null}
-      <aside className={cn('fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-surface shadow-card transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')} aria-label="Main navigation">
-        <div className="flex items-center gap-2.5 px-4 py-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-linear-to-br from-[#f58a4e] to-[#d9622a] font-black text-white">G</span>
-          <p className="flex-1 text-[15px] font-extrabold text-navy-900">Ganga ERP</p>
-          <button type="button" className="p-1 lg:hidden" aria-label="Close navigation" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button>
-        </div>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4">
-          {nav.map(([title, entries]) => {
-            const visible = entries.filter((e) => e.show)
-            if (!visible.length) return null
-            return (
-              <div key={title} className="mb-3">
-                <p className="px-1.5 pb-1 text-[10.5px] font-bold tracking-[0.16em] text-silver-500 uppercase">{title}</p>
-                {visible.map(({ to, text, icon: Icon }) => (
-                  <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => cn('flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-[13px] font-medium', isActive ? 'bg-linear-to-r from-[#f58a4e] to-[#d9622a] font-semibold text-white' : 'text-silver-700 hover:bg-silver-100 hover:text-navy-900')}>
-                    {({ isActive }) => (
-                      <>
-                        <span className={cn('grid h-7 w-7 place-items-center rounded-lg', isActive ? 'bg-white/25' : 'bg-silver-100 text-navy-700 ring-1 ring-silver-200 ring-inset')}><Icon className="h-4 w-4" /></span>
-                        {text}
-                      </>
-                    )}
-                  </NavLink>
-                ))}
-              </div>
-            )
-          })}
-        </nav>
-      </aside>
+      <Sidebar groups={nav} open={open} mini={mini} onClose={() => setOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 bg-surface/90 px-3 shadow-flat backdrop-blur lg:px-6">
           <button type="button" className="p-1.5 lg:hidden" aria-label="Open navigation" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+          <button type="button" className="hidden rounded-lg p-1.5 text-navy-700 hover:bg-silver-100 lg:block" aria-label={mini ? 'Widen menu' : 'Narrow menu'} title={mini ? 'Widen menu' : 'Narrow menu'} onClick={toggleMini}><PanelLeft className="h-5 w-5" /></button>
           {company ? <GlobalSearch /> : null}
           <div className="ml-auto flex items-center gap-2">
             {companies.length ? (
@@ -305,8 +288,35 @@ function Shell() {
                     <Route path="/approvals" element={<ApprovalsPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/documents" element={<DocumentsPage />} />
-                    {RESOURCES.filter((r) => allowed(r.view, r.shared)).map((r) => <Route key={r.key} path={`/${r.key}`} element={<ResourcePage key={r.key} def={r} />} />)}
+                    {can('management.read') ? <Route path="/management/organisation" element={section('organisation', <OrganisationPage />)} /> : null}
+                    {can('management.read') ? <Route path="/management/responsibilities" element={section('responsibilities', <ResponsibilitiesPage />)} /> : null}
+                    {can('strategy.read') ? <Route path="/management/vision" element={section('vision', <VisionPage />)} /> : null}
+                    {can('strategy.read') ? <Route path="/management/plans" element={section('plans', <StrategicPlansPage />)} /> : null}
+                    {can('strategy.read') ? <Route path="/management/initiatives" element={section('initiatives', <InitiativesPage />)} /> : null}
+                    {can('goals.read') ? <Route path="/management/goals" element={section('goals', <GoalsPage />)} /> : null}
+                    {can('goals.read') ? <Route path="/management/targets" element={section('targets', <TargetsPage />)} /> : null}
+                    {can('perf.read') ? <Route path="/management/performance" element={section('performance', <PerformancePage />)} /> : null}
+                    {can('perf.read') ? <Route path="/management/reviews" element={section('reviews', <ReviewsPage />)} /> : null}
+                    {can('meeting.read') ? <Route path="/management/meetings" element={section('meetings', <MeetingsPage />)} /> : null}
+                    {can('meeting.read') ? <Route path="/management/decisions" element={section('decisions', <DecisionsPage />)} /> : null}
+                    {can('policy.read') ? <Route path="/management/policies" element={section('policies', <PoliciesPage />)} /> : null}
+                    {can('policy.approve') ? <Route path="/management/policy-approval" element={section('policy-approval', <PolicyApprovalPage />)} /> : null}
+                    {can('risk.read') ? <Route path="/management/risks" element={section('risks', <RisksPage />)} /> : null}
+                    {can('issue.read') ? <Route path="/management/issues" element={section('issues', <IssuesPage />)} /> : null}
+                    {can('dashboard.read') ? <Route path="/management/dashboard" element={section('dashboard', <MgmtDashboardPage />)} /> : null}
+                    {can('report.read') ? <Route path="/management/reports" element={section('reports', <MgmtReportsPage />)} /> : null}
+                    {can('budget.read') ? <Route path="/management/budgets" element={section('budgets', <BudgetsPage />)} /> : null}
+                    {can('budget.approve') ? <Route path="/management/budget-approval" element={section('budget-approval', <BudgetApprovalPage />)} /> : null}
+                    {can('management.read') ? <Route path="/management/announcements" element={section('announcements', <AnnouncementsPage />)} /> : null}
+                    {productionRoutes(can)}
+                    {RESOURCES.some((r) => r.key === 'companies' && allowed(r.view, r.shared)) ? <Route path="/companies" element={<ProfilePage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'branches' && allowed(r.view, r.shared)) ? <Route path="/branches" element={<BranchesPage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'departments' && allowed(r.view, r.shared)) ? <Route path="/departments" element={<DepartmentsPage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'designations' && allowed(r.view, r.shared)) ? <Route path="/designations" element={<DesignationsPage />} /> : null}
+                    {RESOURCES.some((r) => r.key === 'dropdowns' && allowed(r.view, r.shared)) ? <Route path="/dropdowns" element={<DropdownListsPage />} /> : null}
+                    {RESOURCES.filter((r) => !['dropdowns', 'companies', 'branches', 'departments', 'designations'].includes(r.key) && allowed(r.view, r.shared)).map((r) => <Route key={r.key} path={`/${r.key}`} element={<ResourcePage key={r.key} def={r} />} />)}
                     {isAdmin ? <Route path="/users" element={<UsersPage />} /> : null}
+                    {isAdmin ? <Route path="/access" element={<AccessPage />} /> : null}
                     {isAdmin ? <Route path="/roles" element={<RolesPage />} /> : null}
                     {isAdmin ? <Route path="/settings" element={<SettingsPage />} /> : null}
                     {can('audit.read') ? <Route path="/activity" element={<ActivityPage />} /> : null}

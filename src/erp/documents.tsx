@@ -61,7 +61,7 @@ function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: s
   const fields = useDocumentFields(companyId)
   const { run, busy } = useAction()
   // Papers about a person start as confidential.
-  const [draft, setDraft] = useState<Row>({ confidentiality: entityType === 'employee' ? 'confidential' : 'internal' })
+  const [draft, setDraft] = useState<Row>({ confidentiality: entityType === 'employee' || entityType === 'drawing_revision' ? 'confidential' : 'internal' })
   const [file, setFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const save = async () => {

@@ -2,9 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Download, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { CollectionKey, Database } from '@/types'
-import { useData } from '@/store/DataContext'
 import { useToast } from '@/store/ToastContext'
-import { useAccess } from '@/hooks/useAccess'
 import { Button } from '@/components/ui/Button'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -82,6 +80,30 @@ export interface CrudProps {
   /** Replace the default modal body with fully custom content. */
   renderForm?: (draft: Row, set: (key: string, value: unknown) => void, errors: Record<string, string>, db: Database) => ReactNode
   searchText?: (row: Row, db: Database) => string
+  /** Where the rows live. Without it the page works on the browser copy of the data. */
+  source?: CrudSource
+}
+
+/** A page's rows and the actions on them, wherever they are kept. */
+export interface CrudSource {
+  /** What drop-downs and checks read; only the lists the page uses need to be filled. */
+  db: Database
+  rows: Row[]
+  canEdit: boolean
+  save: (record: Row, isNew: boolean, label: string) => Promise<void>
+  remove: (row: Row, label: string, entity: string) => Promise<void>
+  /** Why a row cannot be removed, or null. */
+  blocked?: (row: Row) => string | null
+  removedMessage?: string
+}
+
+interface Store {
+  db: Database
+  rows: Row[]
+  save: (record: Row, isNew: boolean, label: string) => Promise<void>
+  remove: (row: Row, label: string, entity: string) => Promise<void>
+  blocked: (row: Row) => string | null
+  removedMessage: string
 }
 
 const PAGE_SIZES = [10, 25, 50]
@@ -112,13 +134,20 @@ export function revealFirstError() {
 }
 
 export function CrudPage(props: CrudProps) {
+  const { source } = props
+  if (!source) throw new Error('CrudPage needs a source.')
+  const store: Store = { db: source.db, rows: source.rows, save: source.save, remove: source.remove, blocked: source.blocked ?? (() => null), removedMessage: source.removedMessage ?? 'archived' }
+  return <CrudView {...props} store={store} canEdit={source.canEdit} />
+}
+
+function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
   const {
     collection, entity, title, icon, eyebrow, columns, fields, blank, scope, labelOf, filters, stats, validate, prepare,
     rowActions, headerActions, canDelete, modalSize = 'lg', embedded = false, addLabel, renderForm, searchText,
   } = props
-  const { db, upsert, remove } = useData()
+  const { db } = props.store
   const toast = useToast()
-  const { canEdit } = useAccess()
+  const { canEdit } = props
   const location = useLocation()
 
   const [query, setQuery] = useState('')
@@ -133,7 +162,7 @@ export function CrudPage(props: CrudProps) {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [deleting, setDeleting] = useState<Row | null>(null)
 
-  const allRows = useMemo(() => (db[collection] as unknown as Row[]).filter((r) => (scope ? scope(r) : true)), [db, collection, scope])
+  const allRows = useMemo(() => props.store.rows.filter((r) => (scope ? scope(r) : true)), [props.store.rows, scope])
   const labelFor = (row: Row) => (labelOf ? labelOf(row, db) : String(row.name ?? row.no ?? row.code ?? row.id))
 
   const rows = useMemo(() => {
@@ -205,13 +234,13 @@ export function CrudPage(props: CrudProps) {
       return
     }
     const record = prepare ? prepare(draft, db, isNew) : draft
-    upsert(collection, record as never, labelFor(record))
-    toast.success(`${entity} ${isNew ? 'added' : 'updated'}.`)
-    setDraft(null)
+    props.store.save(record, isNew, labelFor(record))
+      .then(() => { toast.success(`${entity} ${isNew ? 'added' : 'updated'}.`); setDraft(null) })
+      .catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Could not save.'))
   }
 
   const askDelete = (row: Row) => {
-    const reason = canDelete?.(row, db) ?? inUse(db, String(collection), row.id)
+    const reason = canDelete?.(row, db) ?? props.store.blocked(row)
     if (reason) {
       toast.error(`Cannot delete “${labelFor(row)}”. ${reason}`)
       return
@@ -220,9 +249,9 @@ export function CrudPage(props: CrudProps) {
   }
   const confirmDelete = () => {
     if (!deleting) return
-    remove(collection, deleting.id, labelFor(deleting), entity)
-    toast.success(`${entity} moved to the recycle bin.`)
-    setDeleting(null)
+    props.store.remove(deleting, labelFor(deleting), entity)
+      .then(() => { toast.success(`${entity} ${props.store.removedMessage}.`); setDeleting(null) })
+      .catch((error: unknown) => toast.error(error instanceof Error ? error.message : 'Could not remove.'))
   }
 
   const exportCsv = () => {

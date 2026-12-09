@@ -39,10 +39,7 @@ export function companyDocuments(db: Database, company: Company): ReportDocument
   add('Company', c.documents)
   c.owners?.forEach((o) => add(`${role}: ${o.name || o.code}`, o.documents))
   branches.forEach((b) => add(`Branch: ${b.name}`, b.documents))
-  departments.forEach((d) => {
-    const branch = nameOf(branches, d.branchId)
-    add(`Department: ${d.name} (${branch})`, d.documents)
-  })
+  departments.forEach((d) => add(`Department: ${[d.code, d.name].filter(Boolean).join(' · ')}`, d.documents))
   return out
 }
 
@@ -104,8 +101,8 @@ export function companySections(db: Database, company: Company, notes?: Map<Repo
       branches.map((b) => [b.code, b.name, b.status, address(b.address, b.address2, b.city, b.taluka, b.district, b.state, b.country, b.pin), join(b.telephone, b.fax ? `Fax ${b.fax}` : ''), text(b.description)])),
     table('Branch contact persons', 'Branch contacts', ['Branch', 'Name', 'Mobile', 'WhatsApp', 'Email'], [22, 18, 17, 17, 26],
       branches.flatMap((b) => (b.contacts ?? []).map((x) => [b.name, text(x.name), text(x.mobile), text(x.whatsapp), text(x.email)]))),
-    table('Departments', 'Departments', ['Branch', 'Department'], [40, 60],
-      departments.map((d) => [nameOf(branches, d.branchId), d.name])),
+    table('Departments', 'Departments', ['Code', 'Department', 'Branches'], [10, 45, 45],
+      departments.map((d) => [text(d.code), d.name, text(d.branchIds.map((id) => nameOf(branches, id)).join(', '))])),
     table('Designations', 'Designations', ['Branch', 'Department', 'Designation', 'Person', 'Contact'], [20, 22, 22, 19, 17],
       designations.map((d) => [nameOf(branches, d.branchId), nameOf(departments, d.departmentId), d.name, join([d.salutation, d.person].filter(Boolean).join(' ')), text(d.contact)])),
     table('Documents on record', 'Documents', ['Belongs to', 'Document', 'Number', 'File name', 'Uploaded'], [24, 18, 18, 28, 12],

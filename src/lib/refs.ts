@@ -4,7 +4,7 @@ type Check = { label: string; test: (db: Database, id: string) => boolean }
 
 /** Which records still point at a record, keyed by collection. */
 const CHECKS: Record<string, Check[]> = {
-  branches: [{ label: 'departments or designations', test: (db, id) => db.departments.some((d) => d.branchId === id) || db.designations.some((d) => d.branchId === id) }],
+  branches: [{ label: 'departments or designations', test: (db, id) => db.departments.some((d) => d.branchIds.includes(id)) || db.designations.some((d) => d.branchId === id) }],
   departments: [{ label: 'designations', test: (db, id) => db.designations.some((d) => d.departmentId === id) }],
   roles: [{ label: 'users', test: (db, id) => db.users.some((u) => u.roleId === id) }],
   companies: [
