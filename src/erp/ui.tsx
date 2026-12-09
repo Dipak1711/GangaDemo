@@ -98,8 +98,8 @@ const STATUS_TONE: Record<string, keyof typeof TONES> = {
   in_progress: 'blue', pending: 'orange', on_leave: 'orange', returned: 'orange',
   rejected: 'red', blocked: 'red', disabled: 'red', urgent: 'red', high: 'orange', confidential: 'red',
   closed: 'grey', cancelled: 'grey', archived: 'grey', inactive: 'grey', exited: 'grey',
-  new: 'blue', contacted: 'blue', qualified: 'orange', converted: 'green', lost: 'red', quoted: 'green',
-  superseded: 'grey', not_started: 'grey', on_track: 'green', at_risk: 'orange', delayed: 'red', planned: 'orange', done: 'green', draft: 'grey', sent: 'blue', accepted: 'green', confirmed: 'blue', delivered: 'green',
+  new: 'blue', in_review: 'orange', won: 'green', contacted: 'blue', qualified: 'orange', converted: 'green', lost: 'red', quoted: 'green',
+  preparing: 'blue', registered: 'blue', under_review: 'orange', awaiting_customer: 'orange', resolved: 'green', suspended: 'orange', pending_approval: 'orange', declined: 'red', expired: 'grey', superseded: 'grey', not_started: 'grey', on_track: 'green', at_risk: 'orange', delayed: 'red', planned: 'orange', done: 'green', draft: 'grey', sent: 'blue', accepted: 'green', confirmed: 'blue', delivered: 'green',
 }
 export const label = (code: string) => code.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 export function Status({ value }: { value: string }) {
@@ -118,7 +118,7 @@ export interface FieldDef {
   required?: boolean
   options?: Array<[string, string]>
   /** Choices taken from another table. */
-  ref?: { table: string; label: (row: Row) => string; companyOnly?: boolean; filter?: Record<string, string> }
+  ref?: { table: string; label: (row: Row) => string; companyOnly?: boolean; filter?: Record<string, string>; /** What is stored when it is not the row id (a list value). */ value?: (row: Row) => string; /** Keeps only some rows. */ where?: (row: Row) => boolean }
   full?: boolean
   readOnlyOnEdit?: boolean
 }

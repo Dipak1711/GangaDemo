@@ -1,7 +1,7 @@
 /** Tasks and approval requests. */
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Bell, ClipboardCheck, ListTodo, Plus } from 'lucide-react'
+import { Bell, Check, CheckCheck, ClipboardCheck, ListTodo, Pencil, Plus, RotateCcw, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Form'
 import { PageHeader } from '@/components/ui/Layout'
@@ -84,7 +84,8 @@ function TaskForm({ task, fields, onClose, onSaved }: { task: Row | null; fields
 }
 
 export function TasksPage() {
-  const { company, userId, can } = useSession()
+  const { company, userId, can, isAdmin } = useSession()
+  const { run, busy } = useAction()
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState('mine')
   const { data, error, reload } = useLoad(async () => {
@@ -101,6 +102,8 @@ export function TasksPage() {
   const shown = data.tasks.filter((t) => (tab === 'mine' ? t.assigned_to === userId && !done(t) : tab === 'created' ? t.created_by === userId : tab === 'open' ? !done(t) : true))
   const who = (id: string) => data.users.find(([u]) => u === id)?.[1] ?? '—'
   const today = new Date().toISOString().slice(0, 10)
+  const canChange = (t: Row) => isAdmin || t.created_by === userId || t.assigned_to === userId
+  const setStatus = (t: Row, status: string, message: string) => void run(async () => { await update('tasks', { id: t.id }, { status }, t.row_version); await reload() }, message)
   return (
     <>
       <PageHeader title="Tasks" eyebrow="Main" icon={<ListTodo className="h-5 w-5" />} actions={can('task.create') ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setParams({ new: '1' })}>New task</Button> : null} />
@@ -109,8 +112,8 @@ export function TasksPage() {
         {shown.length === 0 ? <p className="text-sm text-silver-600">No tasks.</p> : (
           <ul className="divide-y divide-silver-200">
             {shown.map((t) => (
-              <li key={t.id}>
-                <button type="button" onClick={() => setParams({ id: t.id })} className="flex w-full flex-wrap items-center justify-between gap-2 py-2 text-left text-sm hover:bg-silver-50">
+              <li key={t.id} className="flex items-center gap-1">
+                <button type="button" onClick={() => setParams({ id: t.id })} className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 py-2 text-left text-sm hover:bg-silver-50">
                   <span><strong className="text-navy-900">{t.title}</strong> <span className="text-silver-600">· {who(t.assigned_to)}</span></span>
                   <span className="flex items-center gap-2 text-xs">
                     {t.due_date ? <span className={!done(t) && t.due_date < today ? 'font-semibold text-rose-700' : 'text-silver-600'}>{!done(t) && t.due_date < today ? 'Overdue ' : 'Due '}{formatDay(t.due_date)}</span> : null}
@@ -118,6 +121,19 @@ export function TasksPage() {
                     <Status value={t.status} />
                   </span>
                 </button>
+                {canChange(t) ? (
+                  <span className="flex shrink-0 gap-0.5">
+                    <Button size="icon" variant="ghost" aria-label="Edit task" title="Edit" onClick={() => setParams({ id: t.id })}><Pencil className="h-4 w-4" /></Button>
+                    {done(t) ? (
+                      <Button size="icon" variant="ghost" aria-label="Reopen task" title="Reopen" disabled={busy} onClick={() => setStatus(t, 'open', 'Task reopened.')}><RotateCcw className="h-4 w-4" /></Button>
+                    ) : (
+                      <>
+                        <Button size="icon" variant="ghost" aria-label="Mark task done" title="Mark done" disabled={busy} onClick={() => setStatus(t, 'completed', 'Task completed.')}><Check className="h-4 w-4 text-emerald-600" /></Button>
+                        <Button size="icon" variant="ghost" aria-label="Cancel task" title="Cancel task" disabled={busy} onClick={() => { if (window.confirm('Cancel this task? It stays in the history.')) setStatus(t, 'cancelled', 'Task cancelled.') }}><XCircle className="h-4 w-4 text-rose-600" /></Button>
+                      </>
+                    )}
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -286,10 +302,13 @@ export function NotificationsPage() {
           <ul className="divide-y divide-silver-200">
             {data.map((n) => (
               <li key={n.id}>
-                <button type="button" onClick={() => void open(n)} className="flex w-full items-center justify-between gap-2 py-2 text-left text-sm hover:bg-silver-50">
+                <div className="flex items-center gap-1">
+                <button type="button" onClick={() => void open(n)} className="flex min-w-0 flex-1 items-center justify-between gap-2 py-2 text-left text-sm hover:bg-silver-50">
                   <span className={n.read_at ? 'text-silver-600' : 'font-semibold text-navy-900'}>{n.title}</span>
                   <span className="text-xs text-silver-600">{formatWhen(n.created_at)}</span>
                 </button>
+                {n.read_at ? null : <Button size="icon" variant="ghost" aria-label="Mark as read" title="Mark as read" onClick={() => void run(async () => { await read(n); await reload() })}><CheckCheck className="h-4 w-4" /></Button>}
+                </div>
               </li>
             ))}
           </ul>

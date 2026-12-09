@@ -1,7 +1,7 @@
 /** The Supabase version of the app: sign-in, layout, dashboard and pages. */
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3 } from 'lucide-react'
+import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3, Handshake, UsersRound, Globe, Store, LifeBuoy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -12,6 +12,21 @@ import { SignIn } from '@/erp/SignIn'
 import { SessionProvider, useSession } from '@/erp/session'
 import { formatDay, formatWhen, label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { ResourcePage } from '@/erp/resource'
+import { CRM_CUSTOMERS } from '@/modules/sales/customers'
+import { CRM_LEADS } from '@/modules/sales/leads'
+import { CRM_ENQUIRIES } from '@/modules/sales/enquiries'
+import { SALES_QUOTATIONS } from '@/modules/sales/quotations'
+import { SALES_ORDERS } from '@/modules/sales/orders'
+import { SALES_DEALERS, SALES_TERRITORIES } from '@/modules/sales/dealers'
+import { SALES_TENDERS } from '@/modules/sales/tenders'
+import { SALES_CAMPAIGNS } from '@/modules/sales/campaigns'
+import { SALES_CASES } from '@/modules/sales/cases'
+import { ChannelPage, CentralOpsPage } from '@/modules/sales/ChannelPages'
+const SalesDashboardPage = lazy(() => import('@/modules/sales/Analytics').then((m) => ({ default: m.SalesDashboardPage })))
+const SalesTargetsPage = lazy(() => import('@/modules/sales/Analytics').then((m) => ({ default: m.TargetsPage })))
+const SalesReportsPage = lazy(() => import('@/modules/sales/Analytics').then((m) => ({ default: m.ReportsPage })))
+const SalesApprovalsPage = lazy(() => import('@/modules/sales/ApprovalsPage').then((m) => ({ default: m.ApprovalsPage })))
+const FollowUpsPage = lazy(() => import('@/modules/sales/FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })))
 import { RESOURCES } from '@/erp/resources'
 import { DocumentsPage } from '@/erp/documents'
 import { ApprovalsPage, NotificationsPage, TasksPage } from '@/erp/work'
@@ -229,6 +244,19 @@ function Shell() {
     { text: 'Budgets', icon: Landmark, tabs: [tab('budgets', 'Budgets', can('budget.read')), tab('budget-approval', 'Approval', can('budget.approve'))] },
     { text: 'Dashboard and reports', icon: BarChart3, tabs: [tab('dashboard', 'Dashboard', can('dashboard.read')), tab('reports', 'Reports', can('report.read'))] },
   ]
+  const stab = (to: string, text: string, show: boolean): SectionTab => ({ to: `/sales/${to}`, text, show })
+  const SALES_SECTIONS = [
+    { text: 'Sales Dashboard', icon: BarChart3, tabs: [stab('dashboard', 'Dashboard', can('sales.dashboard.read'))] },
+    { text: 'CRM & Customers', icon: UsersRound, tabs: [stab('customers', 'Customers', canAnywhere('crm.customer.read')), stab('leads', 'Leads', can('crm.lead.read')), stab('enquiries', 'Enquiries', can('crm.enquiry.read')), stab('follow-ups', 'Follow-ups', can('crm.activity.manage'))] },
+    { text: 'Sales Operations', icon: FileText, tabs: [stab('quotations', 'Quotations', can('crm.quotation.read')), stab('orders', 'Sales Orders', can('crm.order.read')), stab('approvals', 'Pricing & Approvals', can('crm.quotation.approve') || can('crm.order.approve'))] },
+    { text: 'Sales Channels', icon: Globe, tabs: [stab('international', 'International', canAnywhere('crm.customer.read')), stab('domestic', 'Domestic', canAnywhere('crm.customer.read')), stab('dealers', 'Dealers & Distributors', can('crm.dealer.read')), stab('territories', 'Territories', can('crm.dealer.read')), stab('government', 'Government & Institutional', canAnywhere('crm.customer.read')), stab('tenders', 'Tenders & Projects', can('crm.tender.read'))] },
+    { text: 'Central Sales Operations', icon: Store, tabs: [stab('central', 'Overview', canAnywhere('crm.customer.read'))] },
+    { text: 'Marketing', icon: Megaphone, tabs: [stab('campaigns', 'Campaigns & Exhibitions', can('crm.campaign.read'))] },
+    { text: 'Customer Service', icon: LifeBuoy, tabs: [stab('cases', 'Complaints, Returns & Service', can('crm.case.read'))] },
+    { text: 'Targets & Performance', icon: Target, tabs: [stab('targets', 'Targets', can('sales.dashboard.read'))] },
+    { text: 'Reports & Analytics', icon: BarChart3, tabs: [stab('reports', 'Reports', can('sales.dashboard.read'))] },
+  ]
+  const salesSection = (path: string, element: ReactNode) => <SectionTabs tabs={SALES_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/sales/${path}`))!.tabs}>{element}</SectionTabs>
   const section = (path: string, element: ReactNode) => <SectionTabs tabs={MGMT_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/management/${path}`))!.tabs}>{element}</SectionTabs>
   const nav: NavGroup[] = [
     { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
@@ -239,6 +267,7 @@ function Shell() {
       { to: '/documents', text: 'Documents', icon: FileText, show: true },
     ] },
     { title: 'Management', icon: Briefcase, entries: MGMT_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
+    { title: 'Sales & Marketing', icon: Handshake, entries: SALES_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
     { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Master Data', icon: Boxes, entries: group('Master data') },
     { title: 'Admin / Security', icon: ShieldCheck, entries: [
@@ -306,6 +335,25 @@ function Shell() {
                     {can('budget.read') ? <Route path="/management/budgets" element={section('budgets', <BudgetsPage />)} /> : null}
                     {can('budget.approve') ? <Route path="/management/budget-approval" element={section('budget-approval', <BudgetApprovalPage />)} /> : null}
                     {can('management.read') ? <Route path="/management/announcements" element={section('announcements', <AnnouncementsPage />)} /> : null}
+                    {canAnywhere('crm.customer.read') ? <Route path="/sales/customers" element={salesSection('customers', <ResourcePage key="sales-customers" def={CRM_CUSTOMERS} />)} /> : null}
+                    {can('crm.quotation.read') ? <Route path="/sales/quotations" element={salesSection('quotations', <ResourcePage key="sales-quotations" def={SALES_QUOTATIONS} />)} /> : null}
+                    {canAnywhere('crm.customer.read') ? <Route path="/sales/international" element={salesSection('international', <ChannelPage key="B1" code="B1" title="International Sales" />)} /> : null}
+                    {canAnywhere('crm.customer.read') ? <Route path="/sales/domestic" element={salesSection('domestic', <ChannelPage key="B2" code="B2" title="Domestic Sales" />)} /> : null}
+                    {canAnywhere('crm.customer.read') ? <Route path="/sales/government" element={salesSection('government', <ChannelPage key="B4" code="B4" title="Government & Institutional Sales" />)} /> : null}
+                    {canAnywhere('crm.customer.read') ? <Route path="/sales/central" element={salesSection('central', <CentralOpsPage />)} /> : null}
+                    {can('crm.dealer.read') ? <Route path="/sales/dealers" element={salesSection('dealers', <ResourcePage key="sales-dealers" def={SALES_DEALERS} />)} /> : null}
+                    {can('crm.dealer.read') ? <Route path="/sales/territories" element={salesSection('territories', <ResourcePage key="sales-territories" def={SALES_TERRITORIES} />)} /> : null}
+                    {can('crm.tender.read') ? <Route path="/sales/tenders" element={salesSection('tenders', <ResourcePage key="sales-tenders" def={SALES_TENDERS} />)} /> : null}
+                    {can('sales.dashboard.read') ? <Route path="/sales/dashboard" element={salesSection('dashboard', <SalesDashboardPage />)} /> : null}
+                    {can('sales.dashboard.read') ? <Route path="/sales/targets" element={salesSection('targets', <SalesTargetsPage />)} /> : null}
+                    {can('sales.dashboard.read') ? <Route path="/sales/reports" element={salesSection('reports', <SalesReportsPage />)} /> : null}
+                    {can('crm.campaign.read') ? <Route path="/sales/campaigns" element={salesSection('campaigns', <ResourcePage key="sales-campaigns" def={SALES_CAMPAIGNS} />)} /> : null}
+                    {can('crm.case.read') ? <Route path="/sales/cases" element={salesSection('cases', <ResourcePage key="sales-cases" def={SALES_CASES} />)} /> : null}
+                    {can('crm.order.read') ? <Route path="/sales/orders" element={salesSection('orders', <ResourcePage key="sales-orders" def={SALES_ORDERS} />)} /> : null}
+                    {can('crm.quotation.approve') || can('crm.order.approve') ? <Route path="/sales/approvals" element={salesSection('approvals', <SalesApprovalsPage />)} /> : null}
+                    {can('crm.lead.read') ? <Route path="/sales/leads" element={salesSection('leads', <ResourcePage key="sales-leads" def={CRM_LEADS} />)} /> : null}
+                    {can('crm.enquiry.read') ? <Route path="/sales/enquiries" element={salesSection('enquiries', <ResourcePage key="sales-enquiries" def={CRM_ENQUIRIES} />)} /> : null}
+                    {can('crm.activity.manage') ? <Route path="/sales/follow-ups" element={salesSection('follow-ups', <FollowUpsPage />)} /> : null}
                     {RESOURCES.some((r) => r.key === 'companies' && allowed(r.view, r.shared)) ? <Route path="/companies" element={<ProfilePage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'branches' && allowed(r.view, r.shared)) ? <Route path="/branches" element={<BranchesPage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'departments' && allowed(r.view, r.shared)) ? <Route path="/departments" element={<DepartmentsPage />} /> : null}

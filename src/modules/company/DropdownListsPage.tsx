@@ -15,9 +15,9 @@ import { insert, list, update } from '@/erp/db'
 import { useSession } from '@/erp/session'
 import { Loading, useAction, useLoad } from '@/erp/ui'
 
-// Departments and designations are real tables now (their own pages), so only these three lists remain here.
-const DROPDOWN_CATEGORIES = ALL_CATEGORIES.filter((c) => ['documentTypes', 'companyTypes', 'salutations'].includes(c.key))
-const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments: [], designations: [], salutations: [] }
+// Departments and designations are real tables now (their own pages), so only these lists remain here.
+const DROPDOWN_CATEGORIES = ALL_CATEGORIES.filter((c) => ['documentTypes', 'companyTypes', 'salutations', 'customerTypes', 'leadSources', 'lostReasons', 'contactMethods', 'dealerCategories', 'tenderTypes'].includes(c.key))
+const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments: [], designations: [], salutations: [], customerTypes: [], leadSources: [], lostReasons: [], contactMethods: [], dealerCategories: [], tenderTypes: [] }
 
 function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; label: string }) {
   return (

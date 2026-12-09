@@ -154,7 +154,7 @@ export const RESOURCES: ResourceDef[] = [
     key: 'dropdowns', table: 'dropdown_items', title: 'Drop-down lists', singular: 'Option', icon: ListOrdered, group: 'Admin', order: 'list_key',
     view: 'admin', create: 'admin', edit: 'admin',
     columns: [col('label', 'Option'), { key: 'list_key', label: 'List', render: (r, n) => n('list_key', r.list_key) }, { key: 'active', label: 'Active', render: (r) => <Status value={r.active ? 'active' : 'inactive'} /> }],
-    fields: [{ key: 'list_key', label: 'List', type: 'select', required: true, options: [['documentTypes', 'Document types'], ['companyTypes', 'Company types'], ['salutations', 'Salutations']] },
+    fields: [{ key: 'list_key', label: 'List', type: 'select', required: true, options: [['documentTypes', 'Document types'], ['companyTypes', 'Company types'], ['salutations', 'Salutations'], ['customerTypes', 'Customer types'], ['leadSources', 'Lead sources'], ['lostReasons', 'Lost reasons'], ['contactMethods', 'Contact methods'], ['dealerCategories', 'Dealer categories'], ['tenderTypes', 'Tender types']] },
       text('label', 'Option', { required: true }), text('sort_order', 'Order', { type: 'number', required: true }), { key: 'active', label: 'Active', type: 'checkbox' }],
     defaults: { list_key: 'documentTypes', active: true, sort_order: 99 },
   },

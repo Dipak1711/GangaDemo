@@ -144,7 +144,7 @@ export interface Designation {
 /* Drop-down lists (managed under Admin / Security)                    */
 /* ------------------------------------------------------------------ */
 
-export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations'
+export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes'
 export interface DropdownItem {
   id: ID
   label: string

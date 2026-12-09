@@ -1,5 +1,5 @@
 /** One list-and-form screen, driven by a description of the table. */
-import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -23,7 +23,9 @@ export interface ChildDef {
   parentKey: string
   fields: FieldDef[]
   /** Extra values for a new row, taken from the parent record. */
-  from?: (parent: Row) => Row
+  from?: (parent: Row, companyId?: string) => Row
+  /** Only rows of the company being worked in, for tables shared across companies. */
+  filter?: (companyId?: string) => Filters
   /** Columns that identify a row; default is id. */
   ids?: string[]
   /** Rows are archived instead of removed. */
@@ -56,6 +58,8 @@ export interface ResourceDef {
   title_of?: (row: Row) => string
   children?: ChildDef[]
   extra?: ComponentType<{ record: Row; reload: () => Promise<void> }>
+  /** Warns about records that look like the one being typed. */
+  similar?: { rpc: string; args: (draft: Row, record: Row | null) => Row; show: (row: Row) => string }
 }
 
 const isArchived = (def: { archive?: string }, row: Row) => (def.archive === 'archived_at' ? Boolean(row.archived_at) : def.archive === 'status' ? row.status === 'archived' : false)
@@ -73,7 +77,7 @@ export function useRefOptions(fields: FieldDef[], companyId: string | undefined,
       const rows = ref.table === 'company_users'
         ? (companyId ? (await rpc<Row[]>('company_users', { p_company: companyId })).map((u) => ({ id: u.user_id, name: u.name })) : [])
         : await list(ref.table, filters)
-      out[f.key] = rows.map((r): [string, string] => [r.id, ref.label(r)]).sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }))
+      out[f.key] = rows.filter((r) => !ref.where || ref.where(r)).map((r): [string, string] => [ref.value ? ref.value(r) : r.id, ref.label(r)]).sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }))
     }))
     return out
   }, [companyId, version, refs.map((f) => f.key).join()])
@@ -89,7 +93,7 @@ function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; edit
   const { company } = useSession()
   const { run, busy } = useAction()
   const ids = def.ids ?? ['id']
-  const { data, error, reload } = useLoad(() => list(def.table, { [def.parentKey]: parent.id }, def.order), [def.table, parent.id])
+  const { data, error, reload } = useLoad(() => list(def.table, { [def.parentKey]: parent.id, ...def.filter?.(company?.id) }, def.order), [def.table, parent.id, company?.id])
   const options = useRefOptions(def.fields, parent.company_id ?? company?.id)
   const [draft, setDraft] = useState<Row | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -104,7 +108,7 @@ function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; edit
     if (Object.keys(found).length) return
     const values = toValues(def.fields, draft)
     const ok = await run(
-      () => (draft.id ? update(def.table, { id: draft.id }, values, draft.row_version) : insert(def.table, { ...values, ...def.from?.(parent), [def.parentKey]: parent.id })),
+      () => (draft.id ? update(def.table, { id: draft.id }, values, draft.row_version) : insert(def.table, { ...values, ...def.from?.(parent, company?.id), [def.parentKey]: parent.id })),
       'Saved.',
     )
     if (ok) { setDraft(null); await reload() }
@@ -121,15 +125,16 @@ function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; edit
       {rows.length ? (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead><tr>{def.fields.map((f) => <th key={f.key} className="px-2 py-1.5 text-left text-[11px] font-bold tracking-wide text-silver-600 uppercase">{f.label}</th>)}<th /></tr></thead>
+            <thead><tr><th className="w-8 px-2 py-1.5 text-left text-[11px] font-bold text-silver-600">#</th>{def.fields.map((f) => <th key={f.key} className="px-2 py-1.5 text-left text-[11px] font-bold tracking-wide text-silver-600 uppercase">{f.label}</th>)}<th className="px-2 py-1.5 text-right text-[11px] font-bold tracking-wide text-silver-600 uppercase">Actions</th></tr></thead>
             <tbody className="divide-y divide-silver-200">
-              {rows.map((row) => (
+              {rows.map((row, n) => (
                 <tr key={ids.map((k) => row[k]).join()}>
-                  {def.fields.map((f) => <td key={f.key} className="px-2 py-1.5 text-navy-800">{f.ref || f.options ? name(f.key, row[f.key]) : (row[f.key] ?? '') === '' ? '—' : String(row[f.key])}</td>)}
+                  <td className="px-2 py-1.5 text-silver-600">{n + 1}</td>
+                  {def.fields.map((f) => <td key={f.key} className="px-2 py-1.5 text-navy-800">{f.ref || f.options ? name(f.key, row[f.key]) : f.type === 'checkbox' ? (row[f.key] ? 'Yes' : 'No') : (row[f.key] ?? '') === '' ? '—' : String(row[f.key])}</td>)}
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">
                     {editable ? (
                       <>
-                        {def.noEdit ? null : <Button size="icon" variant="ghost" aria-label="Edit entry" onClick={() => { setErrors({}); setDraft(row) }}><Pencil className="h-4 w-4" /></Button>}
+                        {def.noEdit ? null : <Button size="icon" variant="ghost" className="text-sky-700 hover:bg-sky-50" aria-label="Edit entry" onClick={() => { setErrors({}); setDraft(row) }}><Pencil className="h-4 w-4" /></Button>}
                         {def.noRemove ? null : <Button size="icon" variant="ghost" aria-label="Remove entry" disabled={busy} onClick={() => void drop(row)}><Trash2 className="h-4 w-4 text-rose-600" /></Button>}
                       </>
                     ) : null}
@@ -149,6 +154,26 @@ function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; edit
           </div>
         </form>
       ) : null}
+    </Panel>
+  )
+}
+
+/** Shows existing records that look like what is being typed, so a duplicate is noticed before saving. */
+function SimilarPanel({ def, draft, record }: { def: ResourceDef; draft: Row; record: Row | null }) {
+  const spec = def.similar!
+  const [matches, setMatches] = useState<Row[]>([])
+  const key = JSON.stringify(spec.args(draft, record))
+  useEffect(() => {
+    let current = true
+    const timer = window.setTimeout(() => { rpc<Row[]>(spec.rpc, JSON.parse(key)).then((r) => current && setMatches(r)).catch(() => current && setMatches([])) }, 400)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [key, spec.rpc])
+  if (!matches.length) return null
+  return (
+    <Panel title="Possible duplicates">
+      <ul className="divide-y divide-silver-200 text-sm">
+        {matches.map((m) => <li key={m.id} className="py-1.5 text-navy-800">{spec.show(m)}</li>)}
+      </ul>
     </Panel>
   )
 }
@@ -197,6 +222,7 @@ function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; recor
           <Fields fields={def.fields} draft={draft} onChange={setDraft} errors={errors} options={options} disabled={!editable} isNew={isNew} />
         </form>
       </Panel>
+      {def.similar && editable ? <SimilarPanel def={def} draft={draft} record={record} /> : null}
       {record ? (
         <>
           {def.children?.map((child) => <ChildList key={child.table} def={child} parent={record} editable={editable} />)}
@@ -217,9 +243,12 @@ function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; recor
 
 export function ResourcePage({ def }: { def: ResourceDef }) {
   const session = useSession()
+  const { run, busy } = useAction()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [page, setPage] = useState(0)
+  const [size, setSize] = useState(10)
   const companyId = session.company?.id
   const { data, error, reload } = useLoad(() => list(def.table, def.companyOwned ? { company_id: companyId ?? null } : {}, def.order), [def.table, companyId])
   const options = useRefOptions(def.fields, companyId, data?.length)
@@ -227,6 +256,13 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
   const holds = def.shared ? session.canAnywhere : session.can
   const id = params.get('id')
   const adding = params.has('new') && holds(def.create)
+  const canEdit = holds(def.edit)
+  const toggleArchive = async (row: Row) => {
+    const archived = isArchived(def, row)
+    if (!window.confirm(archived ? 'Restore this record?' : 'Archive this record? It stays in history.')) return
+    const values = def.archive === 'archived_at' ? { archived_at: archived ? null : new Date().toISOString() } : { status: archived ? 'active' : 'archived' }
+    if (await run(() => update(def.table, { id: row.id }, values, row.row_version), archived ? 'Restored.' : 'Archived.')) await reload()
+  }
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase()
@@ -234,6 +270,9 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
   }, [data, search, showArchived, def])
 
   if (data === undefined) return <Loading error={error} />
+  const pages = Math.max(1, Math.ceil(rows.length / size))
+  const at = Math.min(page, pages - 1)
+  const shown = rows.slice(at * size, at * size + size)
   const record = id ? data.find((r) => r.id === id) : undefined
   if (adding || record) {
     return (
@@ -260,26 +299,46 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
         actions={holds(def.create) ? <Button icon={<Plus className="h-4 w-4" />} onClick={() => setParams({ new: '1' })}>Add {def.singular.toLowerCase()}</Button> : null}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <SearchInput value={search} onChange={setSearch} placeholder={`Search ${def.title.toLowerCase()}…`} className="w-full sm:w-80" />
+        <SearchInput value={search} onChange={(v) => { setSearch(v); setPage(0) }} placeholder={`Search ${def.title.toLowerCase()}…`} className="w-full sm:w-80" />
         {def.archive ? <Checkbox label="Show archived" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> : null}
         <span className="ml-auto text-xs text-silver-600">{rows.length} of {data.length}</span>
       </div>
       <TableShell>
         <Table>
-          <THead><tr>{def.columns.map((c) => <Th key={c.key}>{c.label}</Th>)}</tr></THead>
+          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => <Th key={c.key}>{c.label}</Th>)}{canEdit ? <Th className="text-right">Actions</Th> : null}</tr></THead>
           <TBody>
-            {rows.map((row) => (
+            {shown.map((row, n) => (
               <TR key={row.id} onClick={() => setParams({ id: row.id })}>
+                <Td className="text-silver-600">{at * size + n + 1}</Td>
                 {def.columns.map((c, i) => {
                   const content = c.render ? c.render(row, name) : (row[c.key] ?? '') === '' ? '—' : String(row[c.key])
                   return <Td key={c.key}>{i === 0 ? <button type="button" className="text-left font-semibold text-navy-900 hover:underline">{content}</button> : content}</Td>
                 })}
+                {canEdit ? (
+                  <Td>
+                    <span className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+                      <Button size="icon" variant="ghost" className="text-sky-700 hover:bg-sky-50" aria-label="Edit" title="Edit" onClick={() => setParams({ id: row.id })}><Pencil className="h-4 w-4" /></Button>
+                      {def.archive ? <Button size="icon" variant="ghost" className={isArchived(def, row) ? 'text-emerald-700 hover:bg-emerald-50' : 'text-amber-700 hover:bg-amber-50'} aria-label={isArchived(def, row) ? 'Restore' : 'Archive'} title={isArchived(def, row) ? 'Restore' : 'Archive'} disabled={busy} onClick={() => void toggleArchive(row)}>{isArchived(def, row) ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button> : null}
+                    </span>
+                  </Td>
+                ) : null}
               </TR>
             ))}
-            {rows.length === 0 ? <tr><td colSpan={def.columns.length} className="px-4 py-10 text-center text-sm text-silver-600">No records.</td></tr> : null}
+            {rows.length === 0 ? <tr><td colSpan={def.columns.length + 2} className="px-4 py-10 text-center text-sm text-silver-600">No records.</td></tr> : null}
           </TBody>
         </Table>
       </TableShell>
+      {rows.length > 10 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-silver-600">
+          <span>Showing {at * size + 1}–{Math.min(rows.length, at * size + size)} of {rows.length}</span>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1">Rows <select className="rounded border border-silver-300 bg-white px-1 py-0.5" value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0) }}>{[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <Button size="sm" variant="outline" disabled={at === 0} onClick={() => setPage(at - 1)}>Previous</Button>
+            <span>Page {at + 1} of {pages}</span>
+            <Button size="sm" variant="outline" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>Next</Button>
+          </div>
+        </div>
+      ) : null}
     </>
   )
 }
