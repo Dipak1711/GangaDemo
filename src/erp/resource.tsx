@@ -56,6 +56,10 @@ export interface ResourceDef {
   shared?: boolean
   archive?: 'archived_at' | 'status'
   title_of?: (row: Row) => string
+  /** Only some records are listed (for example products out of all items). */
+  filter?: (row: Row) => boolean
+  /** A record that can no longer be edited (for example an approved one). */
+  locked?: (row: Row) => boolean
   children?: ChildDef[]
   extra?: ComponentType<{ record: Row; reload: () => Promise<void> }>
   /** Warns about records that look like the one being typed. */
@@ -89,7 +93,7 @@ const namer = (options: Record<string, Array<[string, string]>>, fields: FieldDe
   return choices.find(([v]) => v === id)?.[1] ?? (id || '—')
 }
 
-function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; editable: boolean }) {
+export function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; editable: boolean }) {
   const { company } = useSession()
   const { run, busy } = useAction()
   const ids = def.ids ?? ['id']
@@ -186,7 +190,7 @@ function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; recor
   const [errors, setErrors] = useState<Record<string, string>>({})
   const options = useRefOptions(def.fields, session.company?.id)
   const holds = def.shared ? session.canAnywhere : session.can
-  const editable = isNew ? holds(def.create) : holds(def.edit)
+  const editable = isNew ? holds(def.create) : holds(def.edit) && !def.locked?.(record!)
   const archived = record ? isArchived(def, record) : false
 
   const save = async () => {
@@ -266,7 +270,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return (data ?? []).filter((r) => (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
+    return (data ?? []).filter((r) => (!def.filter || def.filter(r)) && (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
   }, [data, search, showArchived, def])
 
   if (data === undefined) return <Loading error={error} />
