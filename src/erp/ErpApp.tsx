@@ -12,7 +12,8 @@ import { SignIn } from '@/erp/SignIn'
 import { SessionProvider, useSession } from '@/erp/session'
 import { formatDay, formatWhen, label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { ResourcePage } from '@/erp/resource'
-import { calendarDay, DueBanner, MY_PAGES, MyCalendarPage, MyNotePage, MyTodayPage, PersonalRemindersProvider, PersonalTools, usePersonalNote, usePersonalReminders } from '@/erp/personal'
+import { MY_PAGES, MyCalendarPage, MyTodayPage, PersonalRemindersProvider, PersonalTools, usePersonalReminders } from '@/erp/personal'
+import { MyNotePage, usePersonalNotes } from '@/erp/notes'
 import { CRM_CUSTOMERS } from '@/modules/sales/customers'
 import { CRM_LEADS } from '@/modules/sales/leads'
 import { CRM_ENQUIRIES } from '@/modules/sales/enquiries'
@@ -133,8 +134,7 @@ function Dashboard() {
   const { company, userId, name, can } = useSession()
   // Personal calendar, due banner and note: the user's own, whatever company is open.
   const reminders = usePersonalReminders()
-  const note = usePersonalNote(userId)
-  const navigate = useNavigate()
+  const notes = usePersonalNotes(userId)
   const { data, error } = useLoad(async () => {
     const soon = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
     const [tasks, waiting, notifications, documents, activity] = await Promise.all([
@@ -170,14 +170,13 @@ function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" eyebrow={`Hello, ${name.split(' ')[0]}`} icon={<LayoutDashboard className="h-5 w-5" />} />
-      <DueBanner reminders={reminders} onOpenDay={(d) => navigate(calendarDay(d))} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stat('My open tasks', data.tasks.length, '/tasks')}
         {stat('Waiting for my approval', data.waiting.length, '/approvals')}
         {stat('Unread notifications', data.notifications.length, '/notifications')}
         {stat('Documents expiring in 30 days', data.expiring.length, '/documents')}
       </div>
-      <PersonalTools reminders={reminders} note={note} />
+      <PersonalTools reminders={reminders} notes={notes} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="My tasks">{rows(data.tasks.slice(0, 8).map((t) => ({ key: t.id, to: `/tasks?id=${t.id}`, title: t.title, side: t.due_date ? formatDay(t.due_date) : label(t.status) })), 'No open tasks.')}</Panel>
         <Panel title="Pending approvals">{rows(data.waiting.slice(0, 8).map((r) => ({ key: r.id, to: `/approvals?id=${r.id}`, title: r.title, side: r.requested_by_name })), 'Nothing waiting.')}</Panel>

@@ -5,15 +5,17 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { AlarmClock, AlertTriangle, ArrowLeft, Bell, BellRing, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, ListChecks, ListTodo, NotebookPen, Pin, Plus, Save, Trash2, Truck, Users, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Bell, BellRing, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, ListChecks, ListTodo, NotebookPen, Pencil, Plus, Save, Trash2, Truck, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Form'
 import { insert, list, remove, update, type Row } from '@/erp/db'
-import { formatWhen, Panel, useAction } from '@/erp/ui'
+import { formatWhen, useAction } from '@/erp/ui'
 import { useSession } from '@/erp/session'
 import { PageHeader } from '@/components/ui/Layout'
+import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
 import { useToast } from '@/store/ToastContext'
 import { cn } from '@/lib/utils'
+import { noteTitle, type PersonalNotes } from '@/erp/notes'
 
 /* ------------------------------------------------------------------ dates (local, not UTC) */
 
@@ -27,7 +29,6 @@ const timeLabel = (t?: string | null) => {
   const [h, m] = t.split(':').map(Number)
   return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? 'AM' : 'PM'}`
 }
-const daysBetween = (from: string, to: string) => Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000)
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 /* ------------------------------------------------------------------ reminders */
@@ -87,6 +88,23 @@ function useReminderStore(userId: string) {
     return row
   }, [acknowledge])
 
+  /** Saves changes to an item. A new date or time sets its alert again (unless that time is already past). */
+  const edit = useCallback(async (item: Reminder, values: Pick<Reminder, 'title' | 'kind' | 'due_date' | 'due_time' | 'note'>) => {
+    const row = toReminder(await update('personal_reminders', { id: item.id }, { ...values, title: values.title.trim(), note: values.note.trim(), due_time: values.due_time || null }, item.row_version))
+    setItems((cur) => cur?.map((r) => (r.id === item.id ? row : r)) ?? cur)
+    if (row.due_date !== item.due_date || row.due_time !== item.due_time) {
+      setAcks((cur) => {
+        const next = new Set(cur)
+        const at = dueAt(row)
+        if (at !== null && at < Date.now() - 60_000) next.add(row.id)
+        else next.delete(row.id)
+        writeAcks(userId, next)
+        return next
+      })
+    }
+    return row
+  }, [userId])
+
   /** Ticks an item done (or back to pending) straight away, and puts it back if the save fails. */
   const toggle = useCallback(async (item: Reminder) => {
     const done_at = item.done_at ? null : new Date().toISOString()
@@ -105,7 +123,7 @@ function useReminderStore(userId: string) {
     setItems((cur) => cur?.filter((r) => r.id !== item.id) ?? cur)
   }, [])
 
-  return { items, error, acks, add, toggle, drop, acknowledge }
+  return { items, error, acks, add, edit, toggle, drop, acknowledge }
 }
 
 type Reminders = ReturnType<typeof useReminderStore>
@@ -248,80 +266,7 @@ function TickBox({ done, onClick, label }: { done: boolean; onClick: () => void;
   )
 }
 
-/* ------------------------------------------------------------------ due-today banner */
-
-/** Open items due today or earlier, shown at the top of the Dashboard each time it opens. */
-export function DueBanner({ reminders, onOpenDay }: { reminders: Reminders; onOpenDay: (day: string) => void }) {
-  const [hidden, setHidden] = useState(false)
-  const today = ymd(new Date())
-  const due = (reminders.items ?? []).filter((r) => !r.done_at && r.due_date <= today).sort(byTime)
-  if (hidden || !due.length) return null
-  const overdue = due.filter((r) => r.due_date < today).length
-  const todayCount = due.length - overdue
-  return (
-    <section role="alert" className={cn('overflow-hidden rounded-xl ring-1 shadow-card', overdue ? 'bg-rose-50 ring-rose-200' : 'bg-amber-50 ring-amber-200')}>
-      <div className="flex items-start gap-3 px-4 py-3">
-        <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white', overdue ? 'bg-rose-600' : 'bg-amber-500')}>
-          {overdue ? <AlertTriangle className="h-5 w-5" /> : <AlarmClock className="h-5 w-5" />}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className={cn('text-[15px] font-bold', overdue ? 'text-rose-900' : 'text-amber-900')}>
-            {[todayCount ? `${todayCount} item${todayCount === 1 ? '' : 's'} due today` : '', overdue ? `${overdue} overdue` : ''].filter(Boolean).join(' · ')}
-          </h2>
-          <p className="text-xs text-silver-700">From your personal calendar. Tick an item once it is done.</p>
-        </div>
-        <Button variant="ghost" size="icon" aria-label="Hide for now" title="Hide for now" onClick={() => setHidden(true)} icon={<X className="h-4 w-4" />} />
-      </div>
-      <ul className="divide-y divide-black/5 border-t border-black/5 bg-white/60">
-        {due.slice(0, 8).map((r) => {
-          const late = daysBetween(r.due_date, today)
-          return (
-            <li key={r.id} className="flex items-center gap-3 px-4 py-2">
-              <TickBox done={false} onClick={() => void reminders.toggle(r)} label={`Mark “${r.title}” done`} />
-              <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-medium text-navy-900 hover:underline" onClick={() => onOpenDay(r.due_date)}>{r.title}</button>
-              <KindChip kind={r.kind} />
-              <span className={cn('w-28 shrink-0 text-right text-xs font-semibold', late ? 'text-rose-700' : 'text-amber-800')}>
-                {late ? `Overdue · ${late} day${late === 1 ? '' : 's'}` : r.due_time ? `Today · ${timeLabel(r.due_time)}` : 'Today'}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-      {due.length > 8 ? <p className="border-t border-black/5 bg-white/60 px-4 py-1.5 text-xs text-silver-700">+ {due.length - 8} more — see the calendar below.</p> : null}
-    </section>
-  )
-}
-
-/** The close button of a tool opened from its card. */
-function CloseTool({ onClose }: { onClose?: () => void }) {
-  return onClose ? <Button variant="ghost" size="icon" aria-label="Close" title="Close" onClick={onClose} icon={<X className="h-4 w-4" />} /> : null
-}
-
 /* ------------------------------------------------------------------ calendar */
-
-function DayList({ items, reminders, empty, showDate }: { items: Reminder[]; reminders: Reminders; empty: string; showDate?: boolean }) {
-  const { run } = useAction()
-  if (!items.length) return <p className="rounded-xl bg-silver-50 py-5 text-center text-sm text-silver-600 ring-1 ring-silver-200">{empty}</p>
-  return (
-    <ul className="divide-y divide-silver-200">
-      {items.map((r) => (
-        <li key={r.id} className="flex items-start gap-3 py-2.5">
-          <span className="pt-0.5"><TickBox done={Boolean(r.done_at)} onClick={() => void reminders.toggle(r)} label={r.done_at ? `Mark “${r.title}” not done` : `Mark “${r.title}” done`} /></span>
-          <span className="w-[4.5rem] shrink-0 pt-0.5 text-sm font-medium text-silver-700">
-            {showDate ? dayLabel(r.due_date, { day: 'numeric', month: 'short' }) : r.due_time ? timeLabel(r.due_time) : 'All day'}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className={cn('block truncate text-[15px] font-semibold', r.done_at ? 'text-silver-500 line-through' : 'text-navy-900')}>{r.title}</span>
-            {r.note ? <span className="block truncate text-xs text-silver-600" title={r.note}>{r.note}</span> : null}
-          </span>
-          <KindChip kind={r.kind} />
-          <Button variant="outline" size="icon" aria-label={`Delete “${r.title}”`} title="Delete this item" className="text-silver-600 hover:bg-rose-50 hover:text-rose-700"
-            onClick={() => { if (window.confirm(`Delete “${r.title}”?`)) void run(() => reminders.drop(r), 'Deleted.') }} icon={<Trash2 className="h-4 w-4" />} />
-        </li>
-      ))}
-    </ul>
-  )
-}
 
 function Progress({ items }: { items: Reminder[] }) {
   const done = items.filter((r) => r.done_at).length
@@ -334,15 +279,21 @@ function Progress({ items }: { items: Reminder[] }) {
   )
 }
 
-/** Title, date, time, type and an optional note; the date starts on the chosen day. */
-function AddReminder({ day, reminders, focusKey, onAdded }: { day: string; reminders: Reminders; focusKey: number; onAdded?: (day: string) => void }) {
+/** Title, date, time, type and an optional note. Adds a new item, or changes `editing` when given. */
+function ReminderForm({ day, reminders, focusKey, editing, onSaved, onCancel, wide }: {
+  day: string; reminders: Reminders; focusKey: number; editing?: Reminder | null; onSaved?: (day: string) => void; onCancel?: () => void
+  /** Full-width card: all fields in rows across the page. */
+  wide?: boolean
+}) {
   const { run, busy } = useAction()
-  const blank = { title: '', due_date: day, kind: 'task' as ReminderKind, due_time: '', note: '' }
+  const blank = editing
+    ? { title: editing.title, due_date: editing.due_date, kind: editing.kind, due_time: editing.due_time ?? '', note: editing.note }
+    : { title: '', due_date: day, kind: 'task' as ReminderKind, due_time: '', note: '' }
   const [draft, setDraft] = useState(blank)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const formRef = useRef<HTMLFormElement>(null)
   const focusTitle = () => formRef.current?.querySelector<HTMLInputElement>('input[name=title]')?.focus()
-  useEffect(() => { if (focusKey) focusTitle() }, [focusKey])
+  useEffect(() => { if (focusKey || editing) focusTitle() }, [focusKey, editing])
   const set = (patch: Partial<typeof blank>) => { setDraft((d) => ({ ...d, ...patch })); setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch)))) }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -350,42 +301,198 @@ function AddReminder({ day, reminders, focusKey, onAdded }: { day: string; remin
     if (!draft.title.trim()) found.title = 'Enter a title.'
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.due_date)) found.due_date = 'Choose a date.'
     if (Object.keys(found).length) { setErrors(found); if (found.title) focusTitle(); return }
-    const ok = await run(() => reminders.add({ ...draft, due_time: draft.due_time || null }), `Added for ${dayLabel(draft.due_date, { day: 'numeric', month: 'short' })}.`)
-    if (ok) { onAdded?.(draft.due_date); setDraft({ ...blank, due_date: draft.due_date }); setErrors({}) }
+    const values = { ...draft, due_time: draft.due_time || null }
+    // Use the latest copy: the item may have been ticked since the form opened.
+    const current = editing ? reminders.items?.find((r) => r.id === editing.id) ?? editing : null
+    const ok = await run(() => (current ? reminders.edit(current, values) : reminders.add(values)),
+      current ? 'Changes saved.' : `Added for ${dayLabel(draft.due_date, { day: 'numeric', month: 'short' })}.`)
+    if (!ok) return
+    onSaved?.(draft.due_date)
+    if (!current) { setDraft({ ...blank, due_date: draft.due_date }); setErrors({}) }
+  }
+  const heading = (
+    <p className={cn('text-xs font-bold tracking-[0.1em] uppercase', editing ? 'text-amber-800' : 'text-silver-600')}>
+      {editing ? `Edit “${editing.title}”` : `Add event · ${dayLabel(draft.due_date || day, { day: 'numeric', month: 'short', year: 'numeric' })}`}
+    </p>
+  )
+  const title = (
+    <Field label="Title" htmlFor="rem-title" required error={errors.title}>
+      <Input id="rem-title" name="title" value={draft.title} maxLength={200} invalid={Boolean(errors.title)} placeholder="e.g. Order #5 customer delivery" onChange={(e) => set({ title: e.target.value })} />
+    </Field>
+  )
+  const date = (
+    <Field label="Date" htmlFor="rem-date" required error={errors.due_date}>
+      <Input id="rem-date" type="date" value={draft.due_date} invalid={Boolean(errors.due_date)} onChange={(e) => set({ due_date: e.target.value })} />
+    </Field>
+  )
+  const time = (
+    <Field label="Time" htmlFor="rem-time">
+      <Input id="rem-time" type="time" value={draft.due_time} onChange={(e) => set({ due_time: e.target.value })} />
+    </Field>
+  )
+  const kind = (
+    <Field label="Type" htmlFor="rem-kind">
+      <Select id="rem-kind" value={draft.kind} onChange={(e) => set({ kind: e.target.value as ReminderKind })}>
+        {(Object.keys(KINDS) as ReminderKind[]).map((k) => <option key={k} value={k}>{KINDS[k].label}</option>)}
+      </Select>
+    </Field>
+  )
+  const note = (rows: number) => (
+    <Field label="Note" htmlFor="rem-note" hint="Give a time to get an alert with a sound.">
+      <Textarea id="rem-note" rows={rows} maxLength={2000} value={draft.note} placeholder="Optional" onChange={(e) => set({ note: e.target.value })} />
+    </Field>
+  )
+  const actions = editing ? (
+    <div className="grid grid-cols-2 gap-2">
+      <Button variant="outline" size="lg" onClick={onCancel}>Cancel</Button>
+      <Button type="submit" size="lg" loading={busy} icon={<Save className="h-4 w-4" />}>Save changes</Button>
+    </div>
+  ) : (
+    <Button type="submit" size="lg" loading={busy} icon={<Plus className="h-4 w-4" />} className="w-full">Add event</Button>
+  )
+  const box = cn('rounded-2xl ring-1', editing ? 'bg-amber-50/70 ring-amber-300' : wide ? 'bg-surface shadow-card ring-silver-200' : 'bg-silver-50/70 ring-silver-200')
+
+  if (wide) {
+    return (
+      <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate className={cn(box, 'flex flex-col gap-4 p-5 sm:p-6')}>
+        {heading}
+        {/* Row 1: Title · Date · Time · Type */}
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-12">
+          <div className="sm:col-span-2 lg:col-span-5">{title}</div>
+          <div className="lg:col-span-3">{date}</div>
+          <div className="lg:col-span-2">{time}</div>
+          <div className="sm:col-span-2 lg:col-span-2">{kind}</div>
+        </div>
+        {/* Row 2: Note · button */}
+        <div className="grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-9">{note(1)}</div>
+          <div className="lg:col-span-3 lg:pb-6">{actions}</div>
+        </div>
+      </form>
+    )
   }
   return (
-    <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3 rounded-2xl bg-silver-50/70 p-4 ring-1 ring-silver-200" noValidate>
-      <Field label="Title" htmlFor="rem-title" required error={errors.title}>
-        <Input id="rem-title" name="title" value={draft.title} maxLength={200} invalid={Boolean(errors.title)} placeholder="e.g. Order #5 customer delivery" onChange={(e) => set({ title: e.target.value })} />
-      </Field>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Field label="Date" htmlFor="rem-date" required error={errors.due_date}>
-          <Input id="rem-date" type="date" value={draft.due_date} invalid={Boolean(errors.due_date)} onChange={(e) => set({ due_date: e.target.value })} />
-        </Field>
-        <Field label="Time" htmlFor="rem-time" hint="Optional — rings an alert">
-          <Input id="rem-time" type="time" value={draft.due_time} onChange={(e) => set({ due_time: e.target.value })} />
-        </Field>
-        <Field label="Type" htmlFor="rem-kind">
-          <Select id="rem-kind" value={draft.kind} onChange={(e) => set({ kind: e.target.value as ReminderKind })}>
-            {(Object.keys(KINDS) as ReminderKind[]).map((k) => <option key={k} value={k}>{KINDS[k].label}</option>)}
-          </Select>
-        </Field>
-      </div>
-      <Field label="Note" htmlFor="rem-note">
-        <Textarea id="rem-note" rows={2} maxLength={2000} value={draft.note} placeholder="Optional" onChange={(e) => set({ note: e.target.value })} />
-      </Field>
-      <Button type="submit" size="lg" loading={busy} icon={<Plus className="h-4 w-4" />} className="w-full">Add event</Button>
+    <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate className={cn(box, 'flex flex-col gap-3 p-4')}>
+      {heading}
+      {title}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{date}{time}{kind}</div>
+      {note(2)}
+      {actions}
     </form>
   )
 }
 
-/** Monthly calendar: click a day to see its items and add new ones. */
+/** One tab above the events table: its name, which items it shows and the heading it gives. */
+interface TableScope { key: string; label: string; test: (r: Reminder) => boolean; heading: string }
+
+/** The calendar page's tabs: the chosen day, the month on screen, upcoming and all. */
+const calendarScopes = (selected: string, month: Date): TableScope[] => {
+  const today = ymd(new Date())
+  const monthKey = ymd(month).slice(0, 7)
+  return [
+    { key: 'day', label: 'Selected day', test: (r) => r.due_date === selected, heading: `Events · ${dayLabel(selected, { day: 'numeric', month: 'short', year: 'numeric' })}` },
+    { key: 'month', label: 'This month', test: (r) => r.due_date.startsWith(monthKey), heading: `Events · ${month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}` },
+    { key: 'upcoming', label: 'Upcoming', test: (r) => !r.done_at && r.due_date >= today, heading: 'Upcoming events' },
+    { key: 'all', label: 'All', test: () => true, heading: 'All events' },
+  ]
+}
+
+/** The Today page's tabs: today, still open from earlier days, the next 7 days and all. */
+const todayScopes = (): TableScope[] => {
+  const today = ymd(new Date())
+  const week = ymd(new Date(Date.now() + 7 * 86_400_000))
+  return [
+    { key: 'today', label: 'Today', test: (r) => r.due_date === today, heading: `Today’s tasks · ${dayLabel(today, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}` },
+    { key: 'overdue', label: 'Overdue', test: (r) => !r.done_at && r.due_date < today, heading: 'Still open from earlier days' },
+    { key: 'week', label: 'Next 7 days', test: (r) => r.due_date > today && r.due_date <= week, heading: 'Coming up in the next 7 days' },
+    { key: 'all', label: 'All', test: () => true, heading: 'All tasks and reminders' },
+  ]
+}
+
+/** Every item in rows and columns, with tick, edit and delete. */
+function ReminderTable({ reminders, scopes, initial, selected, editingId, onEdit, onOpenDay, emptyText = 'No events here. Use the form above to add one.' }: {
+  reminders: Reminders; scopes: TableScope[]; initial: string; selected?: string; editingId?: string
+  onEdit: (r: Reminder) => void; onOpenDay: (day: string) => void; emptyText?: string
+}) {
+  const { run } = useAction()
+  const [scopeKey, setScope] = useState(initial)
+  const scope = scopes.find((s) => s.key === scopeKey) ?? scopes[0]
+  const today = ymd(new Date())
+  const all = [...(reminders.items ?? [])].sort(byTime)
+  const count = (s: TableScope) => all.filter(s.test).length
+  const rows = all.filter(scope.test)
+
+  return (
+    <section className="rounded-2xl bg-surface p-5 shadow-card ring-1 ring-silver-200 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-navy-900">{scope.heading}</h2>
+          {rows.length ? <div className="mt-1.5 w-72 max-w-full"><Progress items={rows} /></div> : null}
+        </div>
+        <div className="inline-flex rounded-lg bg-silver-100 p-0.5 ring-1 ring-silver-200" role="tablist" aria-label="Which events">
+          {scopes.map((s) => (
+            <button key={s.key} type="button" role="tab" aria-selected={s.key === scope.key} onClick={() => setScope(s.key)}
+              className={cn('rounded-md px-3 py-1.5 text-sm font-semibold transition', s.key === scope.key ? 'bg-white text-navy-900 shadow-sm ring-1 ring-silver-200' : 'text-silver-700 hover:text-navy-900')}>
+              {s.label} <span className="text-xs text-silver-500">{count(s)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <TableShell>
+        <Table>
+          <THead>
+            <tr>
+              <Th className="w-12">Done</Th>
+              <Th>Title</Th>
+              <Th>Date</Th>
+              <Th>Time</Th>
+              <Th>Type</Th>
+              <Th className="hidden md:table-cell">Note</Th>
+              <Th align="right">Actions</Th>
+            </tr>
+          </THead>
+          <TBody>
+            {!reminders.items ? <TableEmptyRow colSpan={7}>Loading…</TableEmptyRow>
+              : !rows.length ? <TableEmptyRow colSpan={7}>{emptyText}</TableEmptyRow>
+                : rows.map((r) => {
+                  const late = !r.done_at && r.due_date < today
+                  return (
+                    <TR key={r.id} selected={r.id === editingId || r.due_date === selected}>
+                      <Td><TickBox done={Boolean(r.done_at)} onClick={() => void reminders.toggle(r)} label={r.done_at ? `Mark “${r.title}” not done` : `Mark “${r.title}” done`} /></Td>
+                      <Td><span className={cn('font-semibold', r.done_at ? 'text-silver-500 line-through' : 'text-navy-900')}>{r.title}</span></Td>
+                      <Td>
+                        <button type="button" className={cn('whitespace-nowrap hover:underline', late ? 'font-semibold text-rose-700' : 'text-navy-800')} onClick={() => onOpenDay(r.due_date)} title="Show this day in the calendar">
+                          {dayLabel(r.due_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}{r.due_date === today ? ' · Today' : late ? ' · Overdue' : ''}
+                        </button>
+                      </Td>
+                      <Td><span className="whitespace-nowrap text-navy-800">{r.due_time ? timeLabel(r.due_time) : <span className="text-silver-500">All day</span>}</span></Td>
+                      <Td><KindChip kind={r.kind} /></Td>
+                      <Td className="hidden max-w-64 md:table-cell"><span className="line-clamp-2 text-sm text-silver-700" title={r.note}>{r.note || '—'}</span></Td>
+                      <Td align="right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="icon" aria-label={`Edit “${r.title}”`} title="Edit" onClick={() => onEdit(r)} icon={<Pencil className="h-4 w-4" />} />
+                          <Button variant="ghost" size="icon" aria-label={`Delete “${r.title}”`} title="Delete" className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                            onClick={() => { if (window.confirm(`Delete “${r.title}”?`)) void run(() => reminders.drop(r), 'Deleted.') }} icon={<Trash2 className="h-4 w-4" />} />
+                        </div>
+                      </Td>
+                    </TR>
+                  )
+                })}
+          </TBody>
+        </Table>
+      </TableShell>
+    </section>
+  )
+}
+
+/** Monthly calendar with the add / edit form beside it and every event in a table below. */
 export function ReminderCalendar({ reminders, selected, onSelect, focusKey, owner, className }: {
   reminders: Reminders; selected: string; onSelect: (day: string) => void; focusKey: number; owner?: string; className?: string
 }) {
   const today = ymd(new Date())
   const [month, setMonth] = useState(() => { const d = parseDay(selected); return new Date(d.getFullYear(), d.getMonth(), 1) })
-  // Follow the selected day when it is picked from outside (e.g. from the banner).
+  const [editing, setEditing] = useState<Reminder | null>(null)
+  // Follow the selected day when it is picked from outside.
   useEffect(() => { const d = parseDay(selected); setMonth((m) => (m.getFullYear() === d.getFullYear() && m.getMonth() === d.getMonth() ? m : new Date(d.getFullYear(), d.getMonth(), 1))) }, [selected])
 
   const byDay = useMemo(() => {
@@ -401,155 +508,78 @@ export function ReminderCalendar({ reminders, selected, onSelect, focusKey, owne
   }, [month])
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1))
   const dayItems = byDay.get(selected) ?? []
+  const startEdit = (r: Reminder) => {
+    setEditing(r)
+    if (r.due_date !== selected) onSelect(r.due_date)
+    window.setTimeout(() => document.getElementById('rem-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50)
+  }
 
   return (
-    <section className={cn('rounded-2xl bg-surface p-5 shadow-card ring-1 ring-silver-200 sm:p-6', className)}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-silver-600">Tasks, meetings and reminders{owner ? ` for ${owner}` : ''} · private to you</p>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); onSelect(today) }}>Today</Button>
-          <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => shift(-1)} icon={<ChevronLeft className="h-4 w-4" />} />
-          <span className="w-36 text-center text-[15px] font-bold text-navy-900">{month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</span>
-          <Button variant="outline" size="icon" aria-label="Next month" onClick={() => shift(1)} icon={<ChevronRight className="h-4 w-4" />} />
-        </div>
-      </div>
-      {reminders.error ? <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200">{reminders.error}</p> : null}
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        {/* Month grid */}
-        <div>
-          <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold tracking-wide text-silver-500 uppercase">{WEEKDAYS.map((w) => <span key={w}>{w}</span>)}</div>
-          <div className="mt-2 grid grid-cols-7 gap-2" role="grid" aria-label="Calendar">
-            {cells.map((d) => {
-              const key = ymd(d)
-              const items = byDay.get(key) ?? []
-              const pending = items.filter((r) => !r.done_at)
-              const inMonth = d.getMonth() === month.getMonth()
-              const isSel = key === selected
-              const isToday = key === today
-              const late = pending.length > 0 && key < today
-              return (
-                <button key={key} type="button" role="gridcell" aria-selected={isSel} onClick={() => onSelect(key)}
-                  aria-label={`${dayLabel(key)}${items.length ? `, ${pending.length} pending, ${items.length - pending.length} done` : ''}`}
-                  className={cn('flex h-14 flex-col items-center justify-center gap-1 rounded-xl text-base font-semibold ring-1 transition sm:h-[4.5rem]',
-                    isSel ? 'bg-sapphire-600 text-white shadow-flat ring-sapphire-600'
-                      : isToday ? 'bg-sapphire-50 text-sapphire-800 ring-2 ring-sapphire-300'
-                        : inMonth ? 'bg-white text-navy-900 ring-silver-200 hover:ring-silver-400 hover:shadow-sm' : 'bg-silver-50/60 text-silver-400 ring-silver-100 hover:ring-silver-300')}>
-                  <span>{d.getDate()}</span>
-                  <span className="flex h-2 items-center gap-0.5">
-                    {pending.slice(0, 3).map((r) => <span key={r.id} className={cn('h-1.5 w-1.5 rounded-full', isSel ? 'bg-white' : late ? 'bg-rose-500' : KINDS[r.kind].dot)} />)}
-                    {items.length && !pending.length ? <Check className={cn('h-3 w-3', isSel ? 'text-white' : 'text-emerald-600')} strokeWidth={3} /> : null}
-                    {pending.length > 3 ? <span className={cn('text-[9px] leading-none', isSel ? 'text-white' : 'text-silver-600')}>+{pending.length - 3}</span> : null}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-silver-600">
-            {(Object.keys(KINDS) as ReminderKind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className={cn('h-2 w-2 rounded-full', KINDS[k].dot)} />{KINDS[k].label}</span>)}
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-500" />Overdue</span>
+    <>
+      <section className={cn('rounded-2xl bg-surface p-5 shadow-card ring-1 ring-silver-200 sm:p-6', className)}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-silver-600">Tasks, meetings and reminders{owner ? ` for ${owner}` : ''} · private to you</p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); onSelect(today) }}>Today</Button>
+            <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => shift(-1)} icon={<ChevronLeft className="h-4 w-4" />} />
+            <span className="w-36 text-center text-[15px] font-bold text-navy-900">{month.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</span>
+            <Button variant="outline" size="icon" aria-label="Next month" onClick={() => shift(1)} icon={<ChevronRight className="h-4 w-4" />} />
           </div>
         </div>
+        {reminders.error ? <p className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200">{reminders.error}</p> : null}
 
-        {/* Selected day */}
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          {/* Month grid */}
           <div>
-            <h3 className="text-xl font-bold text-navy-900">{dayLabel(selected, { day: 'numeric', month: 'short', year: 'numeric' })}{selected === today ? ' · Today' : ` · ${dayLabel(selected, { weekday: 'long' })}`}</h3>
-            {dayItems.length ? <div className="mt-2"><Progress items={dayItems} /></div> : null}
+            <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold tracking-wide text-silver-500 uppercase">{WEEKDAYS.map((w) => <span key={w}>{w}</span>)}</div>
+            <div className="mt-2 grid grid-cols-7 gap-2" role="grid" aria-label="Calendar">
+              {cells.map((d) => {
+                const key = ymd(d)
+                const items = byDay.get(key) ?? []
+                const pending = items.filter((r) => !r.done_at)
+                const inMonth = d.getMonth() === month.getMonth()
+                const isSel = key === selected
+                const isToday = key === today
+                const late = pending.length > 0 && key < today
+                return (
+                  <button key={key} type="button" role="gridcell" aria-selected={isSel} onClick={() => { setEditing(null); onSelect(key) }}
+                    aria-label={`${dayLabel(key)}${items.length ? `, ${pending.length} pending, ${items.length - pending.length} done` : ''}`}
+                    className={cn('flex h-14 flex-col items-center justify-center gap-1 rounded-xl text-base font-semibold ring-1 transition sm:h-[4.5rem]',
+                      isSel ? 'bg-sapphire-600 text-white shadow-flat ring-sapphire-600'
+                        : isToday ? 'bg-sapphire-50 text-sapphire-800 ring-2 ring-sapphire-300'
+                          : inMonth ? 'bg-white text-navy-900 ring-silver-200 hover:ring-silver-400 hover:shadow-sm' : 'bg-silver-50/60 text-silver-400 ring-silver-100 hover:ring-silver-300')}>
+                    <span>{d.getDate()}</span>
+                    <span className="flex h-2 items-center gap-0.5">
+                      {pending.slice(0, 3).map((r) => <span key={r.id} className={cn('h-1.5 w-1.5 rounded-full', isSel ? 'bg-white' : late ? 'bg-rose-500' : KINDS[r.kind].dot)} />)}
+                      {items.length && !pending.length ? <Check className={cn('h-3 w-3', isSel ? 'text-white' : 'text-emerald-600')} strokeWidth={3} /> : null}
+                      {pending.length > 3 ? <span className={cn('text-[9px] leading-none', isSel ? 'text-white' : 'text-silver-600')}>+{pending.length - 3}</span> : null}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-silver-600">
+              {(Object.keys(KINDS) as ReminderKind[]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className={cn('h-2 w-2 rounded-full', KINDS[k].dot)} />{KINDS[k].label}</span>)}
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-500" />Overdue</span>
+            </div>
           </div>
-          {reminders.items ? <DayList items={dayItems} reminders={reminders} empty="Nothing planned for this day." /> : <p className="text-sm text-silver-600">Loading…</p>}
-          <AddReminder key={selected} day={selected} reminders={reminders} focusKey={focusKey} onAdded={(d) => { if (d !== selected) onSelect(d) }} />
-        </div>
-      </div>
-    </section>
-  )
-}
 
-/** Today's items with a done / pending count, kept in view whatever day the calendar shows. */
-export function TodayCard({ reminders, onOpen, onClose }: { reminders: Reminders; onOpen: () => void; onClose?: () => void }) {
-  const today = ymd(new Date())
-  const items = (reminders.items ?? []).filter((r) => r.due_date === today).sort(byTime)
-  return (
-    <Panel title={<span className="flex items-center gap-2"><ListTodo className="h-4 w-4 text-sapphire-700" />Today’s tasks</span>}
-      action={<span className="flex items-center gap-2"><button type="button" className="text-xs font-semibold text-sapphire-700 hover:underline" onClick={onOpen}>+ Add</button><CloseTool onClose={onClose} /></span>}>
-      {items.length ? <div className="mb-2.5"><Progress items={items} /></div> : null}
-      {reminders.items ? <DayList items={items} reminders={reminders} empty="Nothing for today. Click a date in the calendar to add one." /> : <p className="text-sm text-silver-600">Loading…</p>}
-    </Panel>
-  )
-}
-
-/* ------------------------------------------------------------------ personal note */
-
-/** The user's own note: loaded once, shared by the card preview and the editor. */
-export function usePersonalNote(userId: string) {
-  const toast = useToast()
-  const [saved, setSaved] = useState<Row | null | undefined>(undefined) // undefined = loading, null = none yet
-  const [error, setError] = useState<string>()
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    let current = true
-    list('personal_notes', { user_id: userId })
-      .then((rows) => current && setSaved(rows[0] ?? null))
-      .catch((e: unknown) => current && setError(e instanceof Error ? e.message : 'Could not load your note.'))
-    return () => { current = false }
-  }, [userId])
-  const save = useCallback(async (body: string) => {
-    setBusy(true)
-    try {
-      const row = saved ? await update('personal_notes', { user_id: userId }, { body }, saved.row_version) : await insert('personal_notes', { body })
-      setSaved(row)
-      toast.success('Note saved.')
-      return true
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not save the note.')
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }, [saved, userId, toast])
-  return { saved, body: (saved?.body as string | undefined) ?? '', error, busy, save, loading: saved === undefined && !error }
-}
-
-type PersonalNote = ReturnType<typeof usePersonalNote>
-
-/** A highlighted note only its writer can see, kept until they change it. */
-export function PersonalNoteCard({ note, onClose }: { note: PersonalNote; onClose?: () => void }) {
-  const [text, setText] = useState(note.body)
-  // Pick up the stored text once it arrives.
-  useEffect(() => { if (!note.loading) setText(note.body) }, [note.loading]) // eslint-disable-line react-hooks/exhaustive-deps
-  const dirty = !note.loading && text !== note.body
-  const save = () => { if (dirty && !note.busy) void note.save(text) }
-
-  let status: ReactNode = null
-  if (note.error) status = <span className="text-rose-700">{note.error}</span>
-  else if (note.loading) status = 'Loading…'
-  else if (dirty) status = <span className="font-semibold text-amber-800">Unsaved changes</span>
-  else if (note.saved) status = `Saved ${formatWhen(note.saved.updated_at)}`
-  else status = 'Only you can see this note.'
-
-  return (
-    <section className="flex flex-col overflow-hidden rounded-xl bg-amber-50 shadow-card ring-2 ring-amber-300">
-      <header className="flex items-center gap-2 border-b border-amber-200 bg-amber-100/80 px-4 py-2.5">
-        <Pin className="h-4 w-4 rotate-45 text-amber-700" />
-        <h2 className="text-[15px] font-bold text-amber-950">Personal note</h2>
-        <span className="ml-auto rounded-md bg-white/70 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200">High priority · private</span>
-        <CloseTool onClose={onClose} />
-      </header>
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <Textarea aria-label="Personal note" rows={14} maxLength={5000} value={text} disabled={note.loading || Boolean(note.error)} autoFocus
-          placeholder="Write what you must not forget — it shows on the Dashboard every time you open it."
-          className="flex-1 resize-y border-amber-200 bg-white/80 text-[15px] leading-relaxed text-navy-900"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); save() } }} />
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-silver-700">{status}</span>
-          <div className="flex items-center gap-1.5">
-            {dirty ? <Button size="sm" variant="ghost" onClick={() => setText(note.body)}>Discard</Button> : null}
-            <Button size="sm" icon={<Save className="h-4 w-4" />} loading={note.busy} disabled={!dirty} onClick={save} title="Save (Ctrl/⌘ + Enter)">Save note</Button>
+          {/* Selected day: summary and the add / edit form */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <div>
+              <h3 className="text-xl font-bold text-navy-900">{dayLabel(selected, { day: 'numeric', month: 'short', year: 'numeric' })}{selected === today ? ' · Today' : ` · ${dayLabel(selected, { weekday: 'long' })}`}</h3>
+              <p className="mt-0.5 text-sm text-silver-600">{dayItems.length ? `${dayItems.length} event${dayItems.length === 1 ? '' : 's'} on this day — listed in the table below.` : 'Nothing planned for this day yet.'}</p>
+              {dayItems.length ? <div className="mt-2"><Progress items={dayItems} /></div> : null}
+            </div>
+            <ReminderForm key={editing ? `edit-${editing.id}` : `add-${selected}`} day={selected} reminders={reminders} focusKey={focusKey} editing={editing}
+              onCancel={() => setEditing(null)} onSaved={(d) => { setEditing(null); if (d !== selected) onSelect(d) }} />
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <ReminderTable reminders={reminders} scopes={calendarScopes(selected, month)} initial="month" selected={selected} editingId={editing?.id} onEdit={startEdit}
+        onOpenDay={(d) => { setEditing(null); onSelect(d); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+    </>
   )
 }
 
@@ -588,7 +618,7 @@ export const MY_PAGES = { calendar: '/my/calendar', today: '/my/today', note: '/
 export const calendarDay = (day: string) => `${MY_PAGES.calendar}?day=${day}`
 
 /** The row of personal cards on the Dashboard; each opens its own page. */
-export function PersonalTools({ reminders, note }: { reminders: Reminders; note: PersonalNote }) {
+export function PersonalTools({ reminders, notes }: { reminders: Reminders; notes: PersonalNotes }) {
   const navigate = useNavigate()
   const today = ymd(new Date())
   const all = reminders.items ?? []
@@ -598,7 +628,8 @@ export function PersonalTools({ reminders, note }: { reminders: Reminders; note:
   const overdue = all.filter((r) => !r.done_at && r.due_date < today).sort(byTime)
   const week = ymd(new Date(Date.now() + 7 * 86_400_000))
   const upcoming = all.filter((r) => !r.done_at && r.due_date > today && r.due_date <= week).length
-  const preview = note.body.trim()
+  const top = notes.items?.[0]
+  const noteCount = notes.items?.length ?? 0
   const loading = !reminders.items
 
   return (
@@ -610,8 +641,9 @@ export function PersonalTools({ reminders, note }: { reminders: Reminders; note:
       <ToolTile tone="rose" icon={<AlertTriangle className="h-5 w-5" />} value={loading ? '–' : overdue.length} unit="overdue" title="Overdue reminders"
         sub={overdue.length ? `Oldest: ${overdue[0].title} · tap to open` : 'All caught up · tap to open'}
         onClick={() => navigate(overdue.length ? calendarDay(overdue[0].due_date) : MY_PAGES.calendar)} />
-      <ToolTile tone="amber" highlight icon={<NotebookPen className="h-5 w-5" />} value={<span className="text-[26px]">Personal note</span>} title={note.saved ? `Saved ${formatWhen(note.saved.updated_at)}` : 'Private to you'}
-        sub={note.loading ? 'Loading…' : preview ? <span className="text-navy-800">“{preview}”</span> : 'Nothing written yet · tap to write'} onClick={() => navigate(MY_PAGES.note)} />
+      <ToolTile tone="amber" highlight icon={<NotebookPen className="h-5 w-5" />} value={notes.items ? noteCount : '–'} unit={noteCount === 1 ? 'note' : 'notes'} title="Personal notes"
+        sub={!notes.items ? 'Loading…' : top ? <><span className="font-semibold text-navy-800">{top.pinned ? '📌 ' : ''}{noteTitle(top.body)}</span> · {formatWhen(top.updated_at)}</> : 'Nothing written yet · tap to write'}
+        onClick={() => navigate(MY_PAGES.note)} />
     </div>
   )
 }
@@ -619,7 +651,7 @@ export function PersonalTools({ reminders, note }: { reminders: Reminders; note:
 /* ------------------------------------------------------------------ own pages */
 
 /** Page title with the Back button on the right and a line under it. */
-function MyPageHeader({ title, icon, intro }: { title: string; icon: ReactNode; intro: string }) {
+export function MyPageHeader({ title, icon, intro }: { title: string; icon: ReactNode; intro: string }) {
   const navigate = useNavigate()
   return (
     <div className="flex flex-col gap-1.5">
@@ -641,46 +673,31 @@ export function MyCalendarPage() {
   return (
     <>
       <MyPageHeader title="Calendar" icon={<CalendarDays className="h-5 w-5" />} intro="Your tasks, meetings and delivery reminders. Click a day to see it or add an event. Give a time to get an alert with a sound." />
-      <DueBanner reminders={reminders} onOpenDay={(d) => setParams({ day: d }, { replace: true })} />
       <ReminderCalendar reminders={reminders} selected={day} focusKey={focusKey} owner={name.split(' ')[0]}
         onSelect={(d) => { setParams({ day: d }, { replace: true }); setFocusKey((n) => n + 1) }} />
     </>
   )
 }
 
-/** Main Menu → Dashboard → Today's tasks card. */
+/** Main Menu → Dashboard → Today's tasks card: the add / edit form across the page, then the tasks in a table. */
 export function MyTodayPage() {
   const navigate = useNavigate()
   const reminders = usePersonalReminders()
   const today = ymd(new Date())
-  const overdue = (reminders.items ?? []).filter((r) => !r.done_at && r.due_date < today).sort(byTime)
+  const [editing, setEditing] = useState<Reminder | null>(null)
+  const startEdit = (r: Reminder) => {
+    setEditing(r)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   return (
     <>
-      <MyPageHeader title="Today’s tasks" icon={<ListChecks className="h-5 w-5" />} intro={`${dayLabel(today)} · tick items off as you finish them.`} />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-4">
-          <TodayCard reminders={reminders} onOpen={() => document.querySelector<HTMLInputElement>('#add-today input[name=title]')?.focus()} />
-          {overdue.length ? (
-            <Panel title={<span className="flex items-center gap-2 text-rose-800"><AlertTriangle className="h-4 w-4" />Still open from earlier days</span>}
-              action={<button type="button" className="text-xs font-semibold text-sapphire-700 hover:underline" onClick={() => navigate(calendarDay(overdue[0].due_date))}>Open in calendar</button>}>
-              <DayList items={overdue} reminders={reminders} empty="" showDate />
-            </Panel>
-          ) : null}
-        </div>
-        <div id="add-today"><AddReminder day={today} reminders={reminders} focusKey={0} /></div>
-      </div>
+      <MyPageHeader title="Today’s tasks" icon={<ListChecks className="h-5 w-5" />} intro={`${dayLabel(today)} · add a task, then tick it off in the table as you finish it.`} />
+      {reminders.error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-200">{reminders.error}</p> : null}
+      <ReminderForm wide key={editing ? `edit-${editing.id}` : 'add'} day={today} reminders={reminders} focusKey={0} editing={editing}
+        onCancel={() => setEditing(null)} onSaved={() => setEditing(null)} />
+      <ReminderTable reminders={reminders} scopes={todayScopes()} initial="today" selected={today} editingId={editing?.id} onEdit={startEdit}
+        onOpenDay={(d) => navigate(calendarDay(d))} emptyText="Nothing here. Use the form above to add a task." />
     </>
   )
 }
 
-/** Main Menu → Dashboard → Personal note card. */
-export function MyNotePage() {
-  const { userId } = useSession()
-  const note = usePersonalNote(userId)
-  return (
-    <>
-      <MyPageHeader title="Personal note" icon={<NotebookPen className="h-5 w-5" />} intro="Only you can see this note. It shows on your Dashboard card every time you open it." />
-      {note.loading ? <p className="text-sm text-silver-600">Loading…</p> : <PersonalNoteCard note={note} />}
-    </>
-  )
-}
