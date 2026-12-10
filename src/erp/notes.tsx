@@ -115,6 +115,10 @@ const toggleTicks = (lines: string[]) => lines.map((l) => (l.startsWith(TODO) ? 
 
 /* ------------------------------------------------------------------ editor */
 
+// Notes whose editor is on screen. React may close and reopen an editor straight away (in development it
+// does so on purpose), so an empty note is only thrown away once its editor has stayed closed.
+const openEditors = new Map<string, number>()
+
 function NoteEditor({ note, notes, onDeleted }: { note: NotePage; notes: PersonalNotes; onDeleted: () => void }) {
   const toast = useToast()
   const [text, setText] = useState(note.body)
@@ -135,11 +139,23 @@ function NoteEditor({ note, notes, onDeleted }: { note: NotePage; notes: Persona
   }, [notes, note.id])
 
   // Leaving the note: keep what was typed, and throw away a note left empty (as a notes app does).
-  useEffect(() => () => {
-    window.clearTimeout(timer.current)
-    if (deleted.current) return
-    if (!latest.current.trim()) void notes.drop(note.id).catch(() => undefined)
-    else if (latest.current !== stored.current) void notes.save(note.id, latest.current).catch(() => undefined)
+  useEffect(() => {
+    openEditors.set(note.id, (openEditors.get(note.id) ?? 0) + 1)
+    return () => {
+      const left = (openEditors.get(note.id) ?? 1) - 1
+      if (left > 0) openEditors.set(note.id, left)
+      else openEditors.delete(note.id)
+      window.clearTimeout(timer.current)
+      if (deleted.current) return
+      if (latest.current !== stored.current && latest.current.trim()) {
+        const body = latest.current
+        stored.current = body
+        void notes.save(note.id, body).catch(() => undefined)
+      }
+      if (!latest.current.trim()) {
+        window.setTimeout(() => { if (!openEditors.has(note.id)) void notes.drop(note.id).catch(() => undefined) }, 400)
+      }
+    }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // Keep typing safe if the tab is closed.
   useEffect(() => {
@@ -221,7 +237,8 @@ export function MyNotePage() {
   const [creating, setCreating] = useState(false)
   const all = notes.items ?? []
   const shown = query.trim() ? all.filter((n) => n.body.toLowerCase().includes(query.trim().toLowerCase())) : all
-  const selected = all.find((n) => n.id === params.get('id')) ?? (params.get('id') ? undefined : all[0])
+  // The note named in the address, or the first one when that note no longer exists.
+  const selected = all.find((n) => n.id === params.get('id')) ?? all[0]
   const open = (id?: string) => setParams(id ? { id } : {}, { replace: true })
 
   const groups = useMemo(() => {
