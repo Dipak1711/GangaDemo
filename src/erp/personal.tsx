@@ -633,14 +633,12 @@ export function PersonalTools({ reminders, notes }: { reminders: Reminders; note
   const loading = !reminders.items
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <ToolTile tone="teal" icon={<CalendarDays className="h-5 w-5" />} value={loading ? '–' : monthCount} unit={monthCount === 1 ? 'event' : 'events'} title="Calendar"
-        sub={`This month · ${upcoming} in the next 7 days · tap to open`} onClick={() => navigate(MY_PAGES.calendar)} />
+        sub={<>This month · {upcoming} in the next 7 days{overdue.length ? <span className="font-semibold text-rose-700"> · {overdue.length} overdue</span> : null} · tap to open</>}
+        onClick={() => navigate(overdue.length ? calendarDay(overdue[0].due_date) : MY_PAGES.calendar)} />
       <ToolTile tone="emerald" icon={<ListChecks className="h-5 w-5" />} value={loading ? '–' : `${todayDone}/${todays.length}`} unit="done" title="Today’s tasks"
         sub={todays.length ? `${todays.length - todayDone} pending · tap to open` : 'Nothing for today · tap to add'} onClick={() => navigate(MY_PAGES.today)} />
-      <ToolTile tone="rose" icon={<AlertTriangle className="h-5 w-5" />} value={loading ? '–' : overdue.length} unit="overdue" title="Overdue reminders"
-        sub={overdue.length ? `Oldest: ${overdue[0].title} · tap to open` : 'All caught up · tap to open'}
-        onClick={() => navigate(overdue.length ? calendarDay(overdue[0].due_date) : MY_PAGES.calendar)} />
       <ToolTile tone="amber" highlight icon={<NotebookPen className="h-5 w-5" />} value={notes.items ? noteCount : '–'} unit={noteCount === 1 ? 'note' : 'notes'} title="Personal notes"
         sub={!notes.items ? 'Loading…' : top ? <><span className="font-semibold text-navy-800">{top.pinned ? '📌 ' : ''}{noteTitle(top.body)}</span> · {formatWhen(top.updated_at)}</> : 'Nothing written yet · tap to write'}
         onClick={() => navigate(MY_PAGES.note)} />
