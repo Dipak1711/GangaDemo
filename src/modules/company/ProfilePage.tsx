@@ -10,7 +10,7 @@ import { FormSection } from '@/components/ui/FormSection'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
 import { FormActions } from '@/components/common/FormActions'
 import { CascadingAddressFields, GrowingTextarea, readAddress, validateAddress, writeAddress, type AddressErrors, type AddressKeyMap, type AddressPart, type AddressValue } from '@/components/common/CascadingAddressFields'
-import { DEFAULT_REGISTRATIONS, designationsFor, hasProfitLoss, isSingleOwner, ownerRole, shareLabel } from '@/lib/company'
+import { DEFAULT_REGISTRATIONS, designationsFor, isMultiOwner, isSingleOwner, OWNER_SHARES, ownerRole, type OwnerShareKey } from '@/lib/company'
 import { cn, revealPageError } from '@/lib/utils'
 import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
 import { DownloadProfileDialog } from '@/components/common/DownloadProfileDialog'
@@ -29,6 +29,11 @@ const ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city']
 const OWNER_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', city: 'city', pincode: 'pin', line1: 'address1' }
 const OWNER_ADDRESS_HIDE: AddressPart[] = ['district', 'taluka', 'line2']
 const OTHER_SECTOR = '__other__'
+
+const pctOf = (v: number | undefined) => (v === undefined || Number.isNaN(v) ? 0 : v)
+const round2 = (n: number) => Math.round(n * 100) / 100
+/** Sum of one percentage across the owners, leaving out one of them when `except` is given. */
+const sharesTotal = (owners: Owner[], key: OwnerShareKey, except = -1) => round2(owners.reduce((sum, o, j) => (j === except ? sum : sum + pctOf(o[key])), 0))
 
 /** One drop-down per sector. A sector already picked in another row is not offered again; "Other" lets a new name be typed. */
 function SectorsField({ value, onChange, options, error }: { value: string[]; onChange: (next: string[]) => void; options: string[]; error?: string }) {
@@ -96,19 +101,19 @@ function validate(c: Profile, papers: Papers): Record<string, string> {
   if (!owners.length) e.owners = 'Add at least one owner.'
   owners.forEach((o, i) => {
     if (!o.name.trim()) e[`owners.${i}.name`] = 'Name is required.'
-    if (o.share !== undefined && (Number.isNaN(o.share) || o.share < 0 || o.share > 100)) e[`owners.${i}.share`] = 'Between 0 and 100.'
     if (o.mobile.trim() && !phoneOk(o.mobile)) e[`owners.${i}.mobile`] = 'Enter a 10-digit mobile number.'
     if (o.email.trim() && !EMAIL.test(o.email.trim())) e[`owners.${i}.email`] = 'Enter a valid email address.'
     for (const [part, msg] of Object.entries(validateAddress(readAddress(o as unknown as Record<string, unknown>, OWNER_ADDRESS)))) e[`owners.${i}.addr.${part}`] = msg as string
   })
-  const total = owners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0)
-  if (shareLabel(c.companyType) && total > 100.0001) e.owners = `Shares add up to ${total}% — they can't be more than 100%.`
-  if (hasProfitLoss(c.companyType)) {
-    for (const [key, word] of [['profit', 'Profit'], ['loss', 'Loss']] as const) {
-      owners.forEach((o, i) => { const v = o[key]; if (v !== undefined && (Number.isNaN(v) || v < 0 || v > 100)) e[`owners.${i}.${key}`] = 'Between 0 and 100.' })
-      const t = owners.reduce((sum, o) => sum + (o[key] || 0), 0)
-      if (t > 100.0001) e.owners ??= `${word} percentages add up to ${t}% — they can't be more than 100%.`
-    }
+  if (isMultiOwner(c.companyType)) {
+    owners.forEach((o, i) => {
+      for (const { key } of OWNER_SHARES) {
+        const v = o[key]
+        if (v !== undefined && (Number.isNaN(v) || v < 0 || v > 100)) e[`owners.${i}.${key}`] = 'Between 0 and 100.'
+      }
+    })
+    const wrong = OWNER_SHARES.map((s) => ({ ...s, sum: sharesTotal(owners, s.key) })).filter((s) => s.sum !== 100)
+    if (wrong.length) e.owners = `${wrong.map((s) => `${s.total} is ${s.sum}%`).join(', ')}. Each of Shareholding / Ownership, Profit / Loss and Working must add up to exactly 100%.`
   }
   if (!c.contacts.length) e.contacts = 'Add at least one contact.'
   c.contacts.forEach((ct, i) => {
@@ -282,10 +287,23 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
   const single = isSingleOwner(form.companyType)
   const role = ownerRole(form.companyType)
   const shownOwners = single ? owners.slice(0, 1) : owners
-  const shareText = shareLabel(form.companyType)
-  const profitLoss = hasProfitLoss(form.companyType)
+  const multi = isMultiOwner(form.companyType)
+  const totals = OWNER_SHARES.map((s) => ({ ...s, sum: sharesTotal(shownOwners, s.key) }))
+  /** Every percentage already adds up to 100%, so nobody more can be added. */
+  const allFull = multi && totals.every((t) => t.sum === 100)
+  /** A percentage is locked at 0% on a card when the other cards already make up 100% of it. */
+  const lockedShare = (i: number, key: OwnerShareKey) => sharesTotal(shownOwners, key, i) >= 100 && !(pctOf(shownOwners[i]?.[key]) > 0)
+  /** Choosing a multi-owner type starts with two cards; a proprietorship keeps one. */
+  const changeType = (next: string) => {
+    setForm((f) => {
+      const want = isMultiOwner(next) ? 2 : 1
+      const list = [...f.owners]
+      while (list.length < want) list.push(blankOwner(list, next))
+      return { ...f, companyType: next, owners: list.map((o) => (o.id.startsWith('new-') ? { ...o, code: o.code.replace(/^[A-Z]+-/, next === 'Private Limited' ? 'DIR-' : isMultiOwner(next) ? 'PRT-' : 'OWN-') } : o)) }
+    })
+    clear('companyType', 'owners')
+  }
   const taglines = form.extraTaglines
-  const totalShare = Math.round(shownOwners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0) * 100) / 100
   const setOwner = (i: number, patch: Partial<Owner>) => { setField('owners', owners.map((o, j) => (j === i ? { ...o, ...patch } : o))); clear(`owners.${i}`, 'owners') }
   const setContact = (i: number, patch: Partial<Contact>) => { setField('contacts', contacts.map((c, j) => (j === i ? { ...c, ...patch } : c))); clear(`contacts.${i}`, 'contacts') }
   const setSocial = (i: number, patch: Partial<Social>) => { setField('socialLinks', socialLinks.map((s, j) => (j === i ? { ...s, ...patch } : s))); clear(`social.${i}`) }
@@ -350,7 +368,7 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
         <FormSection title="Identity" icon={<Building2 className="h-3.5 w-3.5" />} cols={4} className="shadow-card">
           {text('name', 'Company name', true, true)}
           <Field label="Company type" required error={errors.companyType}>
-            <Select value={form.companyType ?? ''} onChange={(e) => setField('companyType', e.target.value)} invalid={Boolean(errors.companyType)}>
+            <Select value={form.companyType ?? ''} onChange={(e) => changeType(e.target.value)} invalid={Boolean(errors.companyType)}>
               <option value="">Select…</option>
               {types.map((o) => <option key={o} value={o}>{o}</option>)}
             </Select>
@@ -387,7 +405,7 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
           <div id="owners" className="col-span-full scroll-mt-24 border-t border-silver-200 pt-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-sm font-semibold text-navy-900"><Users className="h-4 w-4 text-silver-600" />{single ? role.one : `${role.many} (${shownOwners.length})`}</p>
-              {!single && canEdit ? <Button type="button" size="sm" variant="outline" icon={<Plus className="h-4 w-4" />} onClick={() => setField('owners', [...owners, blankOwner(owners)])}>Add {role.one.toLowerCase()}</Button> : null}
+              {!single && canEdit ? <Button type="button" size="sm" variant="outline" icon={<Plus className="h-4 w-4" />} disabled={allFull} title={allFull ? 'All three percentages already add up to 100%.' : undefined} onClick={() => setField('owners', [...owners, blankOwner(owners, form.companyType)])}>Add {role.one.toLowerCase()}</Button> : null}
             </div>
             {!form.companyType ? <p className="mb-2 text-xs text-silver-600">Choose the company type to set up a single proprietor or several partners/directors.</p> : null}
             {single && owners.length > 1 ? (
@@ -421,21 +439,21 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
                         </Field>
                       </div>
                     </div>
-                    {shareText ? (
+                    {multi ? (
                       <div className="grid items-start gap-3 sm:grid-cols-3">
-                        <Field label={shareText} error={errors[`owners.${i}.share`]}>
-                          <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.share === undefined || Number.isNaN(o.share) ? '' : String(o.share)} onChange={(e) => setOwner(i, { share: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.share`])} placeholder="%" />
-                        </Field>
-                        {profitLoss ? (
-                          <Field label="Profit %" error={errors[`owners.${i}.profit`]}>
-                            <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.profit === undefined || Number.isNaN(o.profit) ? '' : String(o.profit)} onChange={(e) => setOwner(i, { profit: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.profit`])} placeholder="%" />
-                          </Field>
-                        ) : null}
-                        {profitLoss ? (
-                          <Field label="Loss %" error={errors[`owners.${i}.loss`]}>
-                            <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.loss === undefined || Number.isNaN(o.loss) ? '' : String(o.loss)} onChange={(e) => setOwner(i, { loss: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.loss`])} placeholder="%" />
-                          </Field>
-                        ) : null}
+                        {OWNER_SHARES.map(({ key, label }) => {
+                          const locked = lockedShare(i, key)
+                          const left = round2(Math.max(0, 100 - sharesTotal(shownOwners, key, i)))
+                          const v = o[key]
+                          return (
+                            <Field key={key} label={label} error={errors[`owners.${i}.${key}`]} hint={locked ? 'Already 100% across the others' : `Up to ${left}%`}>
+                              <Input type="number" inputMode="decimal" min={0} max={left} step="any" readOnly={locked} disabled={locked}
+                                value={locked ? '0' : v === undefined || Number.isNaN(v) ? '' : String(v)}
+                                onChange={(e) => setOwner(i, { [key]: e.target.value === '' ? undefined : Number(e.target.value) } as Partial<Owner>)}
+                                invalid={Boolean(errors[`owners.${i}.${key}`])} placeholder="%" aria-label={`${label} for ${o.name || o.code}`} />
+                            </Field>
+                          )
+                        })}
                       </div>
                     ) : null}
                     <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -476,12 +494,18 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
             <datalist id="owner-designations">{designationsFor(form.companyType).map((d) => <option key={d} value={d} />)}</datalist>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-silver-600">
               <span>{!single && form.companyType && shownOwners.length < 2 ? `A ${form.companyType.toLowerCase()} usually has at least two ${role.many.toLowerCase()}.` : single ? 'A proprietor owns 100% of the business.' : ''}</span>
-              {shareText && shownOwners.length > 1 ? (
-                <span className={cn('tnum font-semibold', totalShare === 100 ? 'text-emerald-700' : totalShare > 100 ? 'text-rose-700' : 'text-amber-700')}>
-                  Total {shareText.replace(' %', '').toLowerCase()}: {totalShare}%{totalShare === 100 ? ' ✓' : totalShare > 100 ? ' — over 100%' : ' — not yet 100%'}
-                </span>
-              ) : null}
             </div>
+            {multi ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-3" aria-live="polite">
+                {totals.map((t) => (
+                  <div key={t.key} className={cn('flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold ring-1 ring-inset', t.sum === 100 ? 'bg-emerald-50 text-emerald-800 ring-emerald-300' : t.sum > 100 ? 'bg-rose-50 text-rose-800 ring-rose-300' : 'bg-amber-50 text-amber-900 ring-amber-300')}>
+                    <span>{t.total}</span>
+                    <span className="tnum">{t.sum}%{t.sum === 100 ? ' ✓' : t.sum > 100 ? ' — over 100%' : ' — needs 100%'}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {allFull && canEdit ? <p className="mt-2 text-xs text-silver-600">All three percentages add up to 100%, so no more {role.many.toLowerCase()} can be added.</p> : null}
           </div>
         </FormSection>
 

@@ -64,9 +64,11 @@ export interface CompanyOwner {
   email: string
   /** Shareholding (company) or profit share (partnership), in percent. */
   share?: number
-  /** A director's part of profit and of loss, in percent. */
+  /** Part of profit and loss, in percent (one figure for both). */
   profit?: number
   loss?: number
+  /** Part of the work, in percent. */
+  working?: number
   /** Identity and other papers of this person. */
   documents?: PartyDocument[]
 }

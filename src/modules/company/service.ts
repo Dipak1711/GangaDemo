@@ -1,8 +1,8 @@
 /** My Profile data on Supabase: companies with their owners, contacts and social links. */
 import { insert, list, remove, update, type Row } from '@/erp/db'
-import { setCompanyTypeLayouts } from '@/lib/company'
+import { isMultiOwner, isSingleOwner, ownerCodePrefix, setCompanyTypeLayouts } from '@/lib/company'
 
-export interface Owner { id: string; code: string; salutation: string; name: string; designation: string; mobile: string; email: string; country: string; state: string; city: string; pin: string; address1: string; share: number | undefined; profit: number | undefined; loss: number | undefined; row_version?: number }
+export interface Owner { id: string; code: string; salutation: string; name: string; designation: string; mobile: string; email: string; country: string; state: string; city: string; pin: string; address1: string; share: number | undefined; profit: number | undefined; loss: number | undefined; working: number | undefined; row_version?: number }
 export interface Contact { id: string; department: string; label: string; email: string; mobile: string; whatsapp: string }
 export interface Social { id: string; platform: string; url: string }
 export interface Profile {
@@ -26,7 +26,7 @@ export const blankProfile = (): Profile => ({
 })
 let seq = 0
 const tmp = (p: string) => `new-${p}-${Date.now()}-${seq++}`
-export const blankOwner = (owners: Owner[]): Owner => ({ id: tmp('own'), code: `OWN-${String(owners.length + 1).padStart(2, '0')}`, salutation: '', name: '', designation: '', mobile: '', email: '', country: 'India', state: '', city: '', pin: '', address1: '', share: undefined, profit: undefined, loss: undefined })
+export const blankOwner = (owners: Owner[], companyType = ''): Owner => ({ id: tmp('own'), code: `${ownerCodePrefix(companyType)}${String(owners.length + 1).padStart(2, '0')}`, salutation: '', name: '', designation: '', mobile: '', email: '', country: 'India', state: '', city: '', pin: '', address1: '', share: undefined, profit: undefined, loss: undefined, working: undefined })
 export const blankContact = (): Contact => ({ id: tmp('ct'), department: '', label: '', email: '', mobile: '', whatsapp: '' })
 export const blankSocial = (): Social => ({ id: tmp('sl'), platform: '', url: '' })
 const isTemp = (id: string) => id.startsWith('new-')
@@ -60,7 +60,7 @@ export const profiles = {
     return {
       id: c.id, code: c.code, name: c.name, brand: c.brand, extraBrands: c.extra_brands ?? [], sector: c.sector, sectors: (c.sectors as string[] | undefined)?.length ? c.sectors : [c.sector ?? ''], companyType: c.company_type, tagline: lines[0] ?? '', extraTaglines: lines.slice(1),
       website: c.website, currency: c.currency, address1: c.address1, address2: c.address2, city: c.city, taluka: c.taluka, district: c.district, state: c.state, country: c.country, pin: c.pin,
-      owners: owners.map((o) => ({ id: o.id, code: o.code, salutation: o.salutation, name: o.name, designation: o.designation, mobile: o.mobile, email: o.email, country: o.country || 'India', state: o.state ?? '', city: o.city ?? '', pin: o.pin ?? '', address1: o.address1 ?? '', share: num(o.share_pct), profit: num(o.profit_pct), loss: num(o.loss_pct), row_version: o.row_version })),
+      owners: owners.map((o) => ({ id: o.id, code: o.code, salutation: o.salutation, name: o.name, designation: o.designation, mobile: o.mobile, email: o.email, country: o.country || 'India', state: o.state ?? '', city: o.city ?? '', pin: o.pin ?? '', address1: o.address1 ?? '', share: num(o.share_pct), profit: num(o.profit_pct), loss: num(o.loss_pct), working: num(o.working_pct), row_version: o.row_version })),
       contacts: contacts.map((x) => ({ id: x.id, department: x.department, label: x.label, email: x.email, mobile: x.mobile, whatsapp: x.whatsapp })),
       socialLinks: social.filter((s) => !FIXED_SOCIAL.some((p) => p === s.platform)).map((s) => ({ id: s.id, platform: s.platform, url: s.url })),
       row_version: c.row_version,
@@ -81,11 +81,13 @@ export const profiles = {
     if (previous) await update('companies', { id: p.id }, values, p.row_version)
     else companyId = (await insert('companies', values)).id
 
-    const single = p.companyType === 'Proprietorship'
+    const single = isSingleOwner(p.companyType)
+    const multi = isMultiOwner(p.companyType)
+    const pct = (v: number | undefined) => (v === undefined || Number.isNaN(v) ? (multi ? 0 : null) : v)
     const owners = (single ? p.owners.slice(0, 1) : p.owners).map((o) => ({
       salutation: o.salutation, name: o.name.trim(), designation: (o.designation ?? '').trim(), mobile: o.mobile.trim(), email: o.email.trim(),
       country: o.country.trim(), state: o.state.trim(), city: o.city.trim(), pin: o.pin.trim(), address1: o.address1.trim(),
-      share_pct: single ? 100 : (o.share ?? null), profit_pct: o.profit ?? null, loss_pct: o.loss ?? null, _id: o.id, _v: o.row_version,
+      share_pct: single ? 100 : pct(o.share), profit_pct: single ? null : pct(o.profit), loss_pct: single ? null : pct(o.profit), working_pct: single ? null : pct(o.working), _id: o.id, _v: o.row_version,
     }))
     const keepOwners = new Set(owners.map((o) => o._id))
     for (const o of previous?.owners ?? []) if (!keepOwners.has(o.id)) await update('company_owners', { id: o.id }, { archived_at: new Date().toISOString() }, o.row_version)
