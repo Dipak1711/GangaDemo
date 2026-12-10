@@ -260,6 +260,7 @@ function Shell() {
   const salesSection = (path: string, element: ReactNode) => <SectionTabs tabs={SALES_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/sales/${path}`))!.tabs}>{element}</SectionTabs>
   const section = (path: string, element: ReactNode) => <SectionTabs tabs={MGMT_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/management/${path}`))!.tabs}>{element}</SectionTabs>
   const nav: NavGroup[] = [
+    { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
       { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true },
       { to: '/tasks', text: 'Tasks', icon: ListTodo, show: true },
@@ -270,7 +271,6 @@ function Shell() {
     { title: 'Management', icon: Briefcase, entries: MGMT_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
     { title: 'Sales & Marketing', icon: Handshake, entries: SALES_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
     { title: 'Engineering & Production', icon: Factory, entries: productionNav(can) },
-    { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Master Data', icon: Boxes, entries: group('Master data') },
     { title: 'Admin / Security', icon: ShieldCheck, entries: [
       { to: '/users', text: 'Users & access', icon: UserCog, show: isAdmin },
