@@ -12,6 +12,7 @@ import { SignIn } from '@/erp/SignIn'
 import { SessionProvider, useSession } from '@/erp/session'
 import { formatDay, formatWhen, label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { ResourcePage } from '@/erp/resource'
+import { calendarDay, DueBanner, MY_PAGES, MyCalendarPage, MyNotePage, MyTodayPage, PersonalRemindersProvider, PersonalTools, usePersonalNote, usePersonalReminders } from '@/erp/personal'
 import { CRM_CUSTOMERS } from '@/modules/sales/customers'
 import { CRM_LEADS } from '@/modules/sales/leads'
 import { CRM_ENQUIRIES } from '@/modules/sales/enquiries'
@@ -130,6 +131,10 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
 
 function Dashboard() {
   const { company, userId, name, can } = useSession()
+  // Personal calendar, due banner and note: the user's own, whatever company is open.
+  const reminders = usePersonalReminders()
+  const note = usePersonalNote(userId)
+  const navigate = useNavigate()
   const { data, error } = useLoad(async () => {
     const soon = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
     const [tasks, waiting, notifications, documents, activity] = await Promise.all([
@@ -165,12 +170,14 @@ function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" eyebrow={`Hello, ${name.split(' ')[0]}`} icon={<LayoutDashboard className="h-5 w-5" />} />
+      <DueBanner reminders={reminders} onOpenDay={(d) => navigate(calendarDay(d))} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {stat('My open tasks', data.tasks.length, '/tasks')}
         {stat('Waiting for my approval', data.waiting.length, '/approvals')}
         {stat('Unread notifications', data.notifications.length, '/notifications')}
         {stat('Documents expiring in 30 days', data.expiring.length, '/documents')}
       </div>
+      <PersonalTools reminders={reminders} note={note} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="My tasks">{rows(data.tasks.slice(0, 8).map((t) => ({ key: t.id, to: `/tasks?id=${t.id}`, title: t.title, side: t.due_date ? formatDay(t.due_date) : label(t.status) })), 'No open tasks.')}</Panel>
         <Panel title="Pending approvals">{rows(data.waiting.slice(0, 8).map((r) => ({ key: r.id, to: `/approvals?id=${r.id}`, title: r.title, side: r.requested_by_name })), 'Nothing waiting.')}</Panel>
@@ -262,7 +269,7 @@ function Shell() {
   const nav: NavGroup[] = [
     { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
-      { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true },
+      { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true, also: Object.values(MY_PAGES) },
       { to: '/tasks', text: 'Tasks', icon: ListTodo, show: true },
       { to: '/approvals', text: 'Approvals', icon: ClipboardCheck, show: true },
       { to: '/notifications', text: 'Notifications', icon: Bell, show: true },
@@ -304,6 +311,8 @@ function Shell() {
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void session.signOut()}><LogOut className="h-4 w-4" /></Button>
           </div>
         </header>
+        {/* The personal reminders live for the whole session, so the "It is time" alert rings on any page. */}
+        <PersonalRemindersProvider userId={session.userId}>
         <main className="flex-1 px-4 py-4 lg:px-6 lg:py-5">
           <div key={`${location.pathname}:${company?.id}`} className="mx-auto flex w-full max-w-[1500px] flex-col gap-4">
             <ErrorBoundary resetKey={location.pathname}>
@@ -313,6 +322,9 @@ function Shell() {
                 ) : (
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
+                    <Route path={MY_PAGES.calendar} element={<MyCalendarPage />} />
+                    <Route path={MY_PAGES.today} element={<MyTodayPage />} />
+                    <Route path={MY_PAGES.note} element={<MyNotePage />} />
                     <Route path="/tasks" element={<TasksPage />} />
                     <Route path="/approvals" element={<ApprovalsPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
@@ -375,6 +387,7 @@ function Shell() {
             </ErrorBoundary>
           </div>
         </main>
+        </PersonalRemindersProvider>
       </div>
       {changing ? <PasswordDialog onClose={() => setChanging(false)} /> : null}
     </div>
