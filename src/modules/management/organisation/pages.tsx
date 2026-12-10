@@ -5,7 +5,7 @@ import { Archive, ClipboardList, CornerDownRight, Megaphone, Network, Pencil, Pl
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Form'
 import { PageHeader } from '@/components/ui/Layout'
-import { Table, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { SortHead, Sorted, Table, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
 import { useSession } from '@/erp/session'
 import { BackLink, Fields, formatDay, formatWhen, label, Loading, Panel, Status, useAction, useLoad, type FieldDef } from '@/erp/ui'
 import { announcements, organisation, responsibilities } from './service'
@@ -102,11 +102,18 @@ export function OrganisationPage() {
         </Select>
         <span className="ml-auto text-xs text-silver-600">{shownDepartments.length} of {data.departments.length}</span>
       </div>
+      <Sorted rows={shownDepartments} tree values={{
+        name: (d) => deptName(d), head: (d) => d.headName, branches: (d) => d.branchNames.join(', '), employees: (d) => d.employeeCount, responsibilities: (d) => d.responsibilityCount,
+      }}>
+      {(sortedDepartments, sort, onSort) => (
       <TableShell>
         <Table>
-          {head(['Department', 'Head', 'Branches', 'Employees', 'Responsibilities'])}
+          <SortHead sort={sort} onSort={onSort} columns={[
+            { key: 'name', label: 'Department' }, { key: 'head', label: 'Head' }, { key: 'branches', label: 'Branches' },
+            { key: 'employees', label: 'Employees' }, { key: 'responsibilities', label: 'Responsibilities' },
+          ]} />
           <TBody>
-            {shownDepartments.map((d) => (
+            {sortedDepartments.map((d) => (
               <TR key={d.id} onClick={() => setParams({ department: d.id })}>
                 <Td>
                   {d.depth ? (
@@ -123,6 +130,8 @@ export function OrganisationPage() {
           </TBody>
         </Table>
       </TableShell>
+      )}
+      </Sorted>
     </>
   )
 }
@@ -193,11 +202,22 @@ export function ResponsibilitiesPage() {
           <option value="archived">Archived</option>
         </Select>
       </div>
+      <Sorted rows={shown} values={{
+        title: (r) => r.title,
+        main: (r) => { const m = pathOf(r.department_id).main; return m ? deptName(m) : null },
+        sub: (r) => { const x = pathOf(r.department_id).sub; return x ? deptName(x) : null },
+        person: (r) => { const n = named(data.employees, r.employee_id); return n === '—' ? null : n },
+        from: (r) => r.effective_from, to: (r) => r.effective_to,
+      }}>
+      {(sortedRows, sort, onSort) => (
       <TableShell>
         <Table>
-          {head(['Responsibility', 'Main department', 'Sub-department', 'Person', 'From', 'To', ''])}
+          <SortHead sort={sort} onSort={onSort} columns={[
+            { key: 'title', label: 'Responsibility' }, { key: 'main', label: 'Main department' }, { key: 'sub', label: 'Sub-department' },
+            { key: 'person', label: 'Person' }, { key: 'from', label: 'From' }, { key: 'to', label: 'To' }, { label: '' },
+          ]} />
           <TBody>
-            {shown.map((r) => (
+            {sortedRows.map((r) => (
               <TR key={r.id}>
                 <Td><strong className="text-navy-900">{r.title}</strong></Td>
                 <Td>{pathOf(r.department_id).main ? deptName(pathOf(r.department_id).main!) : '—'}</Td>
@@ -219,6 +239,8 @@ export function ResponsibilitiesPage() {
           </TBody>
         </Table>
       </TableShell>
+      )}
+      </Sorted>
     </>
   )
 }

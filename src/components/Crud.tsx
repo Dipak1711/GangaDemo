@@ -8,7 +8,8 @@ import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
 import { FormSection } from '@/components/ui/FormSection'
 import { ConfirmDialog, Modal, type ModalSize } from '@/components/ui/Modal'
-import { Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { SortTh, Table, TableEmptyRow, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { sortable, sortRows, sortTree, textOf, useSort, type SortValue } from '@/lib/sort'
 import { StatCard, type StatCardProps } from '@/components/ui/StatCard'
 import { inUse } from '@/lib/refs'
 import { downloadCSV, uid } from '@/lib/utils'
@@ -45,6 +46,10 @@ export interface ColumnDef {
   align?: 'left' | 'right' | 'center'
   className?: string
   hideBelow?: 'md' | 'lg'
+  /** Set false for a column that should not sort when its heading is clicked. */
+  sortable?: boolean
+  /** What the column sorts by, when that is not its text. */
+  sortValue?: (row: Row, db: Database) => SortValue
 }
 
 export interface FilterDef {
@@ -84,6 +89,8 @@ export interface CrudProps {
   source?: CrudSource
   /** Open add (null) and edit (the row) somewhere else, such as a full page, instead of the dialog. */
   onOpen?: (row: Row | null) => void
+  /** Rows form a tree through `parent_id`: sorting keeps each child right under its parent. */
+  tree?: boolean
 }
 
 /** A page's rows and the actions on them, wherever they are kept. */
@@ -145,7 +152,7 @@ export function CrudPage(props: CrudProps) {
 function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
   const {
     collection, entity, title, icon, eyebrow, columns, fields, blank, scope, labelOf, filters, stats, validate, prepare,
-    rowActions, headerActions, canDelete, modalSize = 'lg', embedded = false, addLabel, renderForm, searchText, onOpen,
+    rowActions, headerActions, canDelete, modalSize = 'lg', embedded = false, addLabel, renderForm, searchText, onOpen, tree = false,
   } = props
   const { db } = props.store
   const toast = useToast()
@@ -167,7 +174,8 @@ function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
   const allRows = useMemo(() => props.store.rows.filter((r) => (scope ? scope(r) : true)), [props.store.rows, scope])
   const labelFor = (row: Row) => (labelOf ? labelOf(row, db) : String(row.name ?? row.no ?? row.code ?? row.id))
 
-  const rows = useMemo(() => {
+  const { sort, cycle } = useSort()
+  const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
     return allRows.filter((row) => {
       if (filters?.some((f) => filterValues[f.key] && !f.test(row, filterValues[f.key], db))) return false
@@ -178,8 +186,20 @@ function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
       return haystack.toLowerCase().includes(term)
     })
   }, [allRows, query, filters, filterValues, db, columns, searchText])
+  // Header sorting: none keeps the table's own order.
+  const rows = useMemo(() => {
+    const col = sort && columns.find((c) => c.key === sort.key)
+    if (!sort || !col) return filtered
+    const value = (row: Row): SortValue => {
+      if (col.sortValue) return col.sortValue(row, db)
+      if (col.text) return col.text(row, db)
+      if (sortable(row[col.key])) return row[col.key] as SortValue
+      return col.render ? textOf(col.render(row, db)) : ''
+    }
+    return tree ? sortTree(filtered, value, sort.dir) : sortRows(filtered, value, sort.dir)
+  }, [filtered, sort, columns, db, tree])
 
-  useEffect(() => setPage(1), [query, filterValues, pageSize])
+  useEffect(() => setPage(1), [query, filterValues, pageSize, sort])
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
   const safePage = Math.min(page, pageCount)
   const visible = rows.slice((safePage - 1) * pageSize, safePage * pageSize)
@@ -352,11 +372,13 @@ function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
         <Table>
           <THead>
             <tr>
-              {columns.map((c) => (
+              {columns.map((c) => (c.sortable === false ? (
                 <Th key={c.key} align={c.align} className={hideCls(c)}>
                   {c.label}
                 </Th>
-              ))}
+              ) : (
+                <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={cycle} align={c.align} className={hideCls(c)} />
+              )))}
               <Th align="right">Actions</Th>
             </tr>
           </THead>

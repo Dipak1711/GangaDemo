@@ -279,6 +279,7 @@ export function DepartmentsPage() {
     <CrudPage
       collection="departments" entity="Department" title="Departments" icon={<Network className="h-5 w-5" />} eyebrow="Company Profile"
       onOpen={(row) => setParams(row ? { id: row.id } : { new: '1' })}
+      tree
       source={{
         db: noDb, rows, canEdit,
         save: (record, isNew) => saveRecord(record, isNew),
@@ -289,7 +290,7 @@ export function DepartmentsPage() {
       columns={[
         { key: 'code', label: 'Code', render: (r) => <span className={r.depth ? 'pl-4 font-mono text-silver-700' : 'font-mono font-semibold'}>{r.code || '—'}</span> },
         {
-          key: 'name', label: 'Department', text: (r) => (r.depth ? `${r.parentName} › ${r.name}` : r.name),
+          key: 'name', label: 'Department', text: (r) => (r.depth ? `${r.parentName} › ${r.name}` : r.name), sortValue: (r) => r.name,
           render: (r) => (r.depth ? (
             <span className="flex items-center gap-1.5 pl-4"><CornerDownRight className="h-3.5 w-3.5 shrink-0 text-silver-500" /><span className="text-navy-900">{r.name}</span><span className="hidden text-xs text-silver-500 lg:inline">· sub-department of {r.parentName}</span></span>
           ) : strong(r.name)),

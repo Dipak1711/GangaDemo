@@ -5,7 +5,8 @@ import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Form'
-import { Table, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { SortTh, Table, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { sortable, sortRows, textOf, useSort, type SortValue } from '@/lib/sort'
 import { FormActions } from '@/components/common/FormActions'
 import { insert, list, remove, rpc, update, type Filters, type Row } from '@/erp/db'
 import { useSession } from '@/erp/session'
@@ -15,6 +16,10 @@ export interface Column {
   label: string
   key: string
   render?: (row: Row, names: (field: string, id: string) => string) => ReactNode
+  /** Set false for a column that should not sort when its heading is clicked. */
+  sortable?: boolean
+  /** What the column sorts by, when that is not what it shows. */
+  sortValue?: (row: Row) => SortValue
 }
 
 export interface ChildDef {
@@ -282,10 +287,22 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
     if (await run(() => remove(def.table, { id: row.id }), 'Deleted.')) await reload()
   }
 
+  const { sort, cycle } = useSort(() => setPage(0))
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return (data ?? []).filter((r) => (!def.filter || def.filter(r)) && (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
-  }, [data, search, showArchived, def])
+    const found = (data ?? []).filter((r) => (!def.filter || def.filter(r)) && (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
+    // Header sorting: none keeps the table's own order.
+    const col = sort && def.columns.find((c) => c.key === sort.key)
+    if (!sort || !col) return found
+    const field = def.fields.find((f) => f.key === col.key)
+    const value = (row: Row): SortValue => {
+      if (col.sortValue) return col.sortValue(row)
+      if (field && (field.ref || field.options) && row[col.key]) return name(col.key, String(row[col.key]))
+      if (sortable(row[col.key])) return row[col.key] as SortValue
+      return col.render ? textOf(col.render(row, name)) : ''
+    }
+    return sortRows(found, value, sort.dir)
+  }, [data, search, showArchived, def, sort, name])
 
   if (data === undefined) return <Loading error={error} />
   const pages = Math.max(1, Math.ceil(rows.length / size))
@@ -323,7 +340,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       </div>
       <TableShell>
         <Table>
-          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => <Th key={c.key}>{c.label}</Th>)}{canEdit ? <Th className="text-right">Actions</Th> : null}</tr></THead>
+          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => (c.sortable === false ? <Th key={c.key}>{c.label}</Th> : <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={cycle} />))}{canEdit ? <Th className="text-right">Actions</Th> : null}</tr></THead>
           <TBody>
             {shown.map((row, n) => (
               <TR key={row.id} onClick={() => setParams({ id: row.id })}>
