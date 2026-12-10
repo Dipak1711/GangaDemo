@@ -7,6 +7,9 @@ import { cn } from '@/lib/utils'
 const CONTROL =
   'w-full rounded-lg border border-silver-300 bg-surface px-3 text-[16px] text-navy-900 shadow-[inset_0_1px_2px_0_rgba(15,23,42,0.045)] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-silver-600 hover:border-silver-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none disabled:cursor-not-allowed disabled:bg-silver-50 disabled:text-silver-600 sm:text-sm'
 
+/** Controls fill their row, unless the caller gives a width (for example filter bars with w-44), which then wins. */
+const control = (className?: string) => (className && /(^|\s)(?:[a-z0-9]+:)?(?:w|min-w|max-w)-/.test(className) ? CONTROL.replace('w-full ', '') : CONTROL)
+
 export function Field({
   label,
   htmlFor,
@@ -69,7 +72,7 @@ export function Input({
     <input
       aria-invalid={invalid || undefined}
       className={cn(
-        CONTROL,
+        control(className),
         'h-9',
         invalid && 'field-shake border-rose-400 focus:border-rose-500 focus:ring-rose-100',
         className,
@@ -88,7 +91,7 @@ export function Textarea({
     <textarea
       aria-invalid={invalid || undefined}
       className={cn(
-        CONTROL,
+        control(className),
         'min-h-[72px] py-1.5 leading-relaxed',
         invalid && 'field-shake border-rose-400 focus:border-rose-500 focus:ring-rose-100',
         className,
@@ -108,7 +111,7 @@ export function Select({
     <select
       aria-invalid={invalid || undefined}
       className={cn(
-        CONTROL,
+        control(className),
         'h-9 cursor-pointer appearance-none bg-[length:16px] bg-[right_0.6rem_center] bg-no-repeat pr-9',
         invalid && 'field-shake border-rose-400',
         className,

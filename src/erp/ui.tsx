@@ -86,24 +86,43 @@ export function BackLink({ onClick, children }: { onClick: () => void; children:
   )
 }
 
-const TONES: Record<string, string> = {
-  green: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
-  blue: 'bg-sky-50 text-sky-800 ring-sky-200',
-  orange: 'bg-orange-50 text-orange-800 ring-orange-200',
-  red: 'bg-rose-50 text-rose-800 ring-rose-200',
-  grey: 'bg-silver-100 text-silver-700 ring-silver-200',
+/* Each tone has a clearly tinted fill, a darker ring and text, and a solid dot, so a status reads at a glance. */
+const TONES: Record<string, { chip: string; dot: string }> = {
+  green: { chip: 'bg-emerald-100 text-emerald-900 ring-emerald-400', dot: 'bg-emerald-600' },
+  blue: { chip: 'bg-sky-100 text-sky-900 ring-sky-400', dot: 'bg-sky-600' },
+  orange: { chip: 'bg-amber-100 text-amber-900 ring-amber-400', dot: 'bg-amber-500' },
+  red: { chip: 'bg-rose-100 text-rose-900 ring-rose-400', dot: 'bg-rose-600' },
+  purple: { chip: 'bg-violet-100 text-violet-900 ring-violet-400', dot: 'bg-violet-600' },
+  teal: { chip: 'bg-teal-100 text-teal-900 ring-teal-400', dot: 'bg-teal-600' },
+  grey: { chip: 'bg-slate-200 text-slate-800 ring-slate-400', dot: 'bg-slate-500' },
 }
 const STATUS_TONE: Record<string, keyof typeof TONES> = {
-  published: 'green', active: 'green', open: 'blue', approved: 'green', completed: 'green', submitted: 'blue', resubmitted: 'blue',
-  in_progress: 'blue', pending: 'orange', on_leave: 'orange', returned: 'orange',
-  rejected: 'red', blocked: 'red', disabled: 'red', urgent: 'red', high: 'orange', confidential: 'red',
-  closed: 'grey', cancelled: 'grey', archived: 'grey', inactive: 'grey', exited: 'grey',
-  new: 'blue', in_review: 'orange', won: 'green', contacted: 'blue', qualified: 'orange', converted: 'green', lost: 'red', quoted: 'green',
-  preparing: 'blue', registered: 'blue', under_review: 'orange', awaiting_customer: 'orange', resolved: 'green', suspended: 'orange', pending_approval: 'orange', declined: 'red', expired: 'grey', superseded: 'grey', not_started: 'grey', on_track: 'green', at_risk: 'orange', delayed: 'red', planned: 'orange', done: 'green', draft: 'grey', sent: 'blue', accepted: 'green', confirmed: 'blue', delivered: 'green',
+  // done, good, live
+  published: 'green', active: 'green', approved: 'green', completed: 'green', won: 'green', converted: 'green', resolved: 'green', delivered: 'green', accepted: 'green',
+  done: 'green', on_track: 'green', quoted: 'green', pass: 'green', passed: 'green', received: 'green', paid: 'green', available: 'green', current: 'green', ok: 'green',
+  // started, waiting on others
+  open: 'blue', submitted: 'blue', resubmitted: 'blue', in_progress: 'blue', new: 'blue', contacted: 'blue', preparing: 'blue', registered: 'blue', sent: 'blue',
+  confirmed: 'blue', released: 'blue', scheduled: 'blue', started: 'blue', identified: 'blue', applied: 'blue',
+  // needs attention
+  pending: 'orange', pending_approval: 'orange', on_leave: 'orange', returned: 'orange', in_review: 'orange', qualified: 'orange', under_review: 'orange',
+  awaiting_customer: 'orange', suspended: 'orange', at_risk: 'orange', high: 'orange', amending: 'orange', rework: 'orange', hold: 'orange', on_hold: 'orange', partial: 'orange',
+  // planned, special
+  planned: 'purple', revision: 'purple', amended: 'purple', superseded: 'purple', no_bid: 'purple',
+  // problems
+  rejected: 'red', blocked: 'red', disabled: 'red', urgent: 'red', confidential: 'red', lost: 'red', declined: 'red', delayed: 'red', overdue: 'red',
+  fail: 'red', failed: 'red', scrap: 'red', terminated: 'red', cancelled: 'red',
+  // inactive, not started
+  closed: 'grey', archived: 'grey', inactive: 'grey', exited: 'grey', expired: 'grey', not_started: 'grey', draft: 'grey', dormant: 'grey', prospect: 'grey',
 }
 export const label = (code: string) => code.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 export function Status({ value }: { value: string }) {
-  return <span className={cn('inline-block rounded-full px-2 py-0.5 text-[11.5px] font-semibold whitespace-nowrap ring-1 ring-inset', TONES[STATUS_TONE[value] ?? 'grey'])}>{label(value)}</span>
+  const tone = TONES[STATUS_TONE[value] ?? 'grey']
+  return (
+    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-bold whitespace-nowrap ring-1 ring-inset', tone.chip)}>
+      <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', tone.dot)} aria-hidden="true" />
+      {label(value)}
+    </span>
+  )
 }
 
 export const formatWhen = (value?: string | null) =>
