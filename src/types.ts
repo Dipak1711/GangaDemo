@@ -146,7 +146,7 @@ export interface Designation {
 /* Drop-down lists (managed under Admin / Security)                    */
 /* ------------------------------------------------------------------ */
 
-export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes' | 'sectors'
+export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes' | 'sectors' | 'mainDepartments'
 /** Places a document type can be offered. */
 export type DocSection = 'owner' | 'company' | 'branch' | 'department' | 'sales'
 /** How a company type lays out its owners: one owner with no split, or several partners/directors with percentages. */

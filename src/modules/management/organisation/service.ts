@@ -6,6 +6,7 @@
 import { insert, list, rpc, update, type Row } from '@/erp/db'
 import { checkAnnouncement, checkResponsibility, type Errors } from './rules'
 import type { Actor, Announcement, DepartmentProfile, Member, Overview, Responsibility } from './types'
+import { departmentTree, deptName, type DeptLike } from '@/lib/departments'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const fullName = (e: Row | undefined) => (e ? `${e.first_name} ${e.last_name ?? ''}`.trim() : '')
@@ -41,13 +42,18 @@ export const organisation = {
       people(actor),
     ])
     return {
+      branches: branches.filter((b) => !b.archived_at).map((b): [string, string] => [b.id, b.name]),
       branchCount: branches.length,
       employeeCount: staff.employees.length,
       publishedCount: announcements.filter((a) => a.status === 'published' && (!a.expires_on || a.expires_on >= today())).length,
-      departments: departments.map((d) => ({
+      departments: departmentTree(departments as unknown as DeptLike[]).map((d) => ({
         id: d.id,
         code: d.code ?? '',
         name: d.name,
+        parent_id: d.parent_id ?? null,
+        depth: d.depth,
+        parentName: d.parentName,
+        branchIds: links.filter((l) => l.department_id === d.id).map((l) => l.branch_id as string),
         headName: fullName(staff.employees.find((e) => e.id === profiles.find((p) => p.department_id === d.id)?.head_employee_id)),
         branchNames: branches.filter((b) => links.some((l) => l.department_id === d.id && l.branch_id === b.id)).map((b) => b.name),
         employeeCount: staff.current.filter((p) => p.department_id === d.id).length,
@@ -89,9 +95,12 @@ export const responsibilities = {
       activeDepartments(actor),
       list('employees', { company_id: actor.companyId }, 'code'),
     ])
+    const tree = departmentTree(departments as unknown as DeptLike[])
     return {
       rows: rows as unknown as Responsibility[],
-      departments: departments.map(choice),
+      // Sub-departments are listed under their main department.
+      departments: tree.map((d): [string, string] => [d.id, d.depth ? `\u00a0\u00a0\u21b3 ${deptName(d)}` : deptName(d)]),
+      tree: tree.map((d) => ({ id: d.id, code: d.code ?? '', name: d.name, parent_id: d.parent_id ?? null })),
       employees: employees.filter((e) => e.status !== 'exited').map((e): [string, string] => [e.id, fullName(e)]),
     }
   },

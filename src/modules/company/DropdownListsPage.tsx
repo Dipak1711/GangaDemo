@@ -16,8 +16,8 @@ import { useSession } from '@/erp/session'
 import { Loading, useAction, useLoad } from '@/erp/ui'
 
 // Departments and designations are real tables now (their own pages), so only these lists remain here.
-const DROPDOWN_CATEGORIES = ALL_CATEGORIES.filter((c) => ['documentTypes', 'companyTypes', 'salutations', 'customerTypes', 'leadSources', 'lostReasons', 'contactMethods', 'dealerCategories', 'tenderTypes', 'sectors'].includes(c.key))
-const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments: [], designations: [], salutations: [], customerTypes: [], leadSources: [], lostReasons: [], contactMethods: [], dealerCategories: [], tenderTypes: [], sectors: [] }
+const DROPDOWN_CATEGORIES = ALL_CATEGORIES.filter((c) => ['documentTypes', 'companyTypes', 'salutations', 'customerTypes', 'leadSources', 'lostReasons', 'contactMethods', 'dealerCategories', 'tenderTypes', 'sectors', 'mainDepartments'].includes(c.key))
+const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments: [], designations: [], salutations: [], customerTypes: [], leadSources: [], lostReasons: [], contactMethods: [], dealerCategories: [], tenderTypes: [], sectors: [], mainDepartments: [] }
 
 const SECTIONS: Array<{ key: DocSection; label: string }> = [
   { key: 'owner', label: 'Owner / Partner Documents' }, { key: 'company', label: 'Company Documents' }, { key: 'branch', label: 'Branches' },

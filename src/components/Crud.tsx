@@ -82,6 +82,8 @@ export interface CrudProps {
   searchText?: (row: Row, db: Database) => string
   /** Where the rows live. Without it the page works on the browser copy of the data. */
   source?: CrudSource
+  /** Open add (null) and edit (the row) somewhere else, such as a full page, instead of the dialog. */
+  onOpen?: (row: Row | null) => void
 }
 
 /** A page's rows and the actions on them, wherever they are kept. */
@@ -143,7 +145,7 @@ export function CrudPage(props: CrudProps) {
 function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
   const {
     collection, entity, title, icon, eyebrow, columns, fields, blank, scope, labelOf, filters, stats, validate, prepare,
-    rowActions, headerActions, canDelete, modalSize = 'lg', embedded = false, addLabel, renderForm, searchText,
+    rowActions, headerActions, canDelete, modalSize = 'lg', embedded = false, addLabel, renderForm, searchText, onOpen,
   } = props
   const { db } = props.store
   const toast = useToast()
@@ -187,7 +189,8 @@ function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
   useEffect(() => {
     if (!openId) return
     const found = allRows.find((r) => r.id === openId)
-    if (found) {
+    if (found && onOpen) onOpen(found)
+    else if (found) {
       setDraft({ ...structuredClone(found) })
       setIsNew(false)
       setErrors({})
@@ -196,11 +199,13 @@ function CrudView(props: CrudProps & { store: Store; canEdit: boolean }) {
   }, [openId])
 
   const openNew = () => {
+    if (onOpen) return onOpen(null)
     setDraft(blank(db))
     setIsNew(true)
     setErrors({})
   }
   const openEdit = (row: Row) => {
+    if (onOpen) return onOpen(row)
     setDraft(structuredClone(row))
     setIsNew(false)
     setErrors({})

@@ -12,7 +12,9 @@ language plpgsql set search_path = '' as $$
 declare c record; expr text;
 begin
   select conname, pg_get_constraintdef(oid) as def into c
-  from pg_constraint where conrelid = p_table::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%' || p_column || '%' limit 1;
+  from pg_constraint where conrelid = p_table::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%' || p_column || '%'
+  -- The column's own check (named <table>_<column>_check) first, not another check that merely mentions the column.
+  order by (conname = split_part(p_table, '.', 2) || '_' || p_column || '_check') desc, conname limit 1;
   if c.conname is null then raise exception 'No check on %.%', p_table, p_column; end if;
   if (select bool_and(c.def like '%''' || v || '''%') from unnest(p_values) v) then return; end if;
   expr := regexp_replace(c.def, '^CHECK ', '');
