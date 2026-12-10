@@ -1,5 +1,5 @@
 /** My Profile on Supabase. The look is the old My Profile page; only the data moved. */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowLeftRight, Building2, Download, Eye, FileText, Globe, MapPin, Pencil, Phone, Plus, Save, ShieldCheck, Store, Trash2, UserRound, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -269,6 +269,8 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
   activeId: string | undefined; busy: boolean; onBack: () => void; onSave: (form: Profile, papers: Papers) => Promise<void>; onSwitch: () => void
 }) {
   const [form, setForm] = useState<Profile>(base)
+  // Codes handed out on this form for a company not saved yet; with the codes already on the form, none repeats.
+  const issuedCodes = useRef<Set<string>>(new Set())
   const [papers, setPapers] = useState<Papers>(basePapers)
   const [pendingDocs, setPendingDocs] = useState(false)
   const [pendingRegs, setPendingRegs] = useState(false)
@@ -334,6 +336,15 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
   }
   const discard = () => { setForm(base); setPapers(basePapers); setErrors({}); setAddressErrors({}) }
   const regErrors = Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith('reg.')).map(([k, v]) => [k.slice(4), v]))
+  const localCode = () => {
+    const onForm = [...papers.registrations, ...papers.documents, ...Object.values(papers.ownerDocuments).flat()].map((d) => (d.code ?? '').trim().toUpperCase())
+    const used = new Set([...onForm, ...issuedCodes.current])
+    let n = 1
+    while (used.has(`DOC-${String(n).padStart(4, '0')}`)) n += 1
+    const code = `DOC-${String(n).padStart(4, '0')}`
+    issuedCodes.current.add(code)
+    return code
+  }
   const setOwnerDocuments = (ownerId: string, documents: PartyDocument[]) => { setPapers((p) => ({ ...p, ownerDocuments: { ...p.ownerDocuments, [ownerId]: documents } })); clear('owners') }
 
   const longText = (value: string, onChange: (next: string) => void, props: { id?: string; placeholder?: string; invalid?: boolean; inputMode?: 'url'; 'aria-label'?: string } = {}) => (
@@ -481,6 +492,9 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
                     </p>
                     <DocumentManagerWithHistory
                       section="owner"
+                      hideUsedTypes
+                      companyId={base.id}
+                      localCode={localCode}
                       value={papers.ownerDocuments[o.id]}
                       onChange={(next) => setOwnerDocuments(o.id, next)}
                       readOnly={!canEdit}
@@ -512,6 +526,8 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
         <FormSection title="Registration" icon={<ShieldCheck className="h-3.5 w-3.5" />} cols={2} className="shadow-card">
           <div className="col-span-full">
             <RegistrationManager
+              companyId={base.id}
+              localCode={localCode}
               value={papers.registrations}
               onChange={(next) => { setPapers((p) => ({ ...p, registrations: next })); clear('reg', 'registrations') }}
               errors={regErrors}
@@ -527,6 +543,8 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
           <div className="col-span-full">
             <DocumentManagerWithHistory
               section="company"
+              companyId={base.id}
+              localCode={localCode}
               value={papers.documents}
               onChange={(next) => setPapers((p) => ({ ...p, documents: next }))}
               readOnly={!canEdit}

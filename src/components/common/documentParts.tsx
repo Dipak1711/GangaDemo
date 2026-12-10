@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Download, Eye, FileText, History, Image as ImageIcon, Paperclip, X } from 'lucide-react'
+import { Download, Eye, FileText, History, Image as ImageIcon, Paperclip, Wand2, X } from 'lucide-react'
+import { rpc } from '@/erp/db'
 import type { DocumentVersion, PartyDocument } from '@/types'
 import { useSession } from '@/erp/session'
 import { useToast } from '@/store/ToastContext'
@@ -254,3 +255,35 @@ export function usePendingReport(pending: boolean, onPendingChange?: (pending: b
     onPendingChange?.(pending)
   }, [pending, onPendingChange])
 }
+
+/**
+ * "Generate" for a document code: asks the database for the next free DOC-#### of the company.
+ * Every press reserves a new number, so the same code is never handed out twice.
+ */
+export function GenerateCodeButton({ companyId, onCode, disabled, localCode }: {
+  companyId?: string; onCode: (code: string) => void; disabled?: boolean
+  /** For a company not saved yet: gives the next code not used anywhere on the form. */
+  localCode?: () => string
+}) {
+  const { company } = useSession()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  // An empty companyId means a company that is not saved yet: it has no code series, so the code is given on save.
+  const target = companyId !== undefined ? companyId || undefined : company?.id
+  const go = async () => {
+    if (!target) { if (localCode) onCode(localCode()); return }
+    setBusy(true)
+    try { onCode(await rpc<string>('document_next_code', { p_company: target })) }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'Could not get a new code.') }
+    finally { setBusy(false) }
+  }
+  return (
+    <button type="button" onClick={() => void go()} disabled={disabled || busy || (!target && !localCode)} title={target || localCode ? 'Fill in the next free DOC-#### code' : 'Save the company first; a code is given on save'}
+      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-sapphire-700 hover:underline disabled:cursor-not-allowed disabled:text-silver-500 disabled:no-underline">
+      <Wand2 className="h-3 w-3" /> {busy ? 'Getting…' : 'Generate'}
+    </button>
+  )
+}
+
+/** A code typed or generated for a new document must not repeat one already in the list. */
+export const codeTaken = (docs: Array<{ code?: string }>, code: string) => Boolean(code.trim()) && docs.some((d) => (d.code ?? '').trim().toUpperCase() === code.trim().toUpperCase())

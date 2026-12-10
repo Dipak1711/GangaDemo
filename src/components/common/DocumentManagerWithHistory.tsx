@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { Download, Eye, History, Plus, RefreshCw, Trash2, Wand2 } from 'lucide-react'
+import { Download, Eye, History, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import type { DocSection, DropdownKey, PartyDocument } from '@/types'
 import { useDocumentTypes } from '@/modules/company/papers'
 import { Button } from '@/components/ui/Button'
@@ -7,12 +7,10 @@ import { Badge } from '@/components/ui/Badge'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { sameLabel } from '@/lib/dropdowns'
 import { formatBytes, MAX_FILE_BYTES } from '@/lib/fileStore'
-import { nextCode } from '@/lib/codeGenerator'
 import { cn, formatDateTime } from '@/lib/utils'
-import { actionBtn, FilePicker, FilePreview, HistoryButton, iconBtn, Thumb, useDocumentFiles, usePendingReport, versionLabel, VersionHistory, type FileMeta } from '@/components/common/documentParts'
+import { actionBtn, FilePicker, FilePreview, HistoryButton, iconBtn, Thumb, useDocumentFiles, usePendingReport, versionLabel, VersionHistory, type FileMeta, codeTaken, GenerateCodeButton } from '@/components/common/documentParts'
 
 const OTHER = '__other__'
-const DOC_CODE = { prefix: 'DOC', pad: 3, separator: '-' }
 
 /* ------------------------------------------------------------------ */
 /* Component                                                           */
@@ -28,6 +26,12 @@ export interface DocumentManagerWithHistoryProps {
   typesList?: DropdownKey
   /** Which section the documents belong to; only the document types switched on for it are offered. */
   section?: DocSection
+  /** Leave out document types this person already has, so only the missing ones are offered. "Other" always stays. */
+  hideUsedTypes?: boolean
+  /** Company whose DOC-#### series Generate uses; defaults to the company being worked in. */
+  companyId?: string
+  /** Next code for a company not saved yet, unique across the whole form. */
+  localCode?: () => string
   /** Told whether a file has been chosen but not yet added, so the form can refuse to save and lose it. */
   onPendingChange?: (pending: boolean) => void
 }
@@ -37,15 +41,18 @@ export interface DocumentManagerWithHistoryProps {
  * Updating a document never overwrites it: the previous file, number and
  * upload time move into that document's History, newest version on top.
  */
-export function DocumentManagerWithHistory({ value, onChange, readOnly = false, typesList = 'documentTypes', section, onPendingChange }: DocumentManagerWithHistoryProps) {
+export function DocumentManagerWithHistory({ value, onChange, readOnly = false, typesList = 'documentTypes', section, hideUsedTypes = false, companyId, localCode, onPendingChange }: DocumentManagerWithHistoryProps) {
   const { actor, toast, pickFile, store, withNewVersion, download } = useDocumentFiles()
   const docs = value ?? []
-  const { active: docTypes, known: knownTypes } = useDocumentTypes(typesList, section)
+  const { active: offered, known: knownTypes } = useDocumentTypes(typesList, section)
+  const docTypes = hideUsedTypes ? offered.filter((t) => !docs.some((d) => sameLabel(d.type, t))) : offered
 
   // upload bar
   const [picked, setPicked] = useState('')
   const [otherName, setOtherName] = useState('')
   const [number, setNumber] = useState('')
+  const [code, setCode] = useState('')
+  const codeClash = codeTaken(docs, code)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [sameType, setSameType] = useState<number | null>(null)
@@ -65,6 +72,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
 
   const resetBar = () => {
     setNumber('')
+    setCode('')
     setFile(null)
     setOtherName('')
     setSameType(null)
@@ -72,7 +80,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
   }
 
   const add = async (mode: 'check' | 'version' | 'separate') => {
-    if (!type || !file) return
+    if (!type || !file || codeClash) return
     const existing = docs.findIndex((d) => sameLabel(d.type, type))
     if (mode === 'check' && existing >= 0) return setSameType(existing)
     setBusy(true)
@@ -83,7 +91,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
       onChange(docs.map((d, i) => (i === existing ? withNewVersion(d, { ...stored, number: number.trim() }) : d)))
       toast.success(`${docs[existing].type} updated. The previous file is in History.`)
     } else {
-      onChange([...docs, { ...stored, type, number: number.trim(), history: [] }])
+      onChange([...docs, { ...stored, type, number: number.trim(), code: code.trim() || undefined, history: [] }])
     }
     resetBar()
   }
@@ -126,7 +134,6 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
     setRemoving(null)
   }
 
-  const generateCode = () => setNumber(nextCode(docs.flatMap((d) => [d.number, ...(d.history ?? []).map((h) => h.number)]), DOC_CODE))
 
   const previewDoc = preview ? docs[preview.doc] : undefined
   const previewFile: (FileMeta & { number?: string; uploadedAt?: string }) | undefined =
@@ -137,7 +144,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
       {/* ---------------- upload bar ---------------- */}
       {!readOnly ? (
         <>
-          <div className={cn('grid gap-3 sm:grid-cols-2 sm:items-end', isOther ? 'lg:grid-cols-[1fr_1fr_1fr_1.2fr_auto]' : 'lg:grid-cols-[1fr_1fr_1.2fr_auto]')}>
+          <div className={cn('grid gap-3 sm:grid-cols-2 sm:items-end', isOther ? 'lg:grid-cols-[1fr_1fr_0.9fr_1fr_1.2fr_auto]' : 'lg:grid-cols-[1fr_0.9fr_1fr_1.2fr_auto]')}>
             <Field label="Document type">
               <Select value={isOther ? OTHER : type} onChange={(e) => { setPicked(e.target.value); setSameType(null) }}>
                 {docTypes.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -149,22 +156,16 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
                 <Input value={otherName} onChange={(e) => { setOtherName(e.target.value); setSameType(null) }} placeholder="e.g. Factory Licence" maxLength={60} autoFocus invalid={Boolean(file) && !type} />
               </Field>
             ) : null}
-            <Field
-              label={
-                <span className="flex items-center justify-between gap-2">
-                  Document no. / code
-                  <button type="button" onClick={generateCode} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-sapphire-700 hover:underline" title="Fill in the next DOC-### code">
-                    <Wand2 className="h-3 w-3" /> Generate
-                  </button>
-                </span>
-              }
-            >
-              <Input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="GSTIN, PAN, agreement no…" />
+            <Field label={<span className="flex items-center justify-between gap-2">Document code <GenerateCodeButton companyId={companyId} onCode={setCode} localCode={localCode} /></span>} error={codeClash ? 'Already used above' : undefined}>
+              <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Blank = automatic" maxLength={30} invalid={codeClash} className="font-mono" />
+            </Field>
+            <Field label={<>Document number <span className="font-normal text-silver-500">(optional)</span></>}>
+              <Input value={number} onChange={(e) => setNumber(e.target.value)} placeholder={type ? `${type} number` : 'e.g. Aadhar or PAN number'} maxLength={60} />
             </Field>
             <Field label="File (PDF, JPG, PNG, DOC)">
               <FilePicker file={file} onPick={(f) => pickFile(f, (x) => { setFile(x); setSameType(null) })} disabled={busy} />
             </Field>
-            <Button type="button" className="h-9" icon={<Plus className="h-4 w-4" />} disabled={!type || !file || busy} loading={busy} onClick={() => void add('check')}>
+            <Button type="button" className="h-9" icon={<Plus className="h-4 w-4" />} disabled={!type || !file || busy || codeClash} loading={busy} onClick={() => void add('check')}>
               Add Document
             </Button>
           </div>
@@ -194,7 +195,8 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
             <thead className="bg-silver-50 text-left text-[11px] font-bold tracking-[0.06em] text-silver-600 uppercase">
               <tr>
                 <th className="px-3 py-2.5">Document type</th>
-                <th className="px-3 py-2.5">No. / Code</th>
+                <th className="px-3 py-2.5">Code</th>
+                <th className="px-3 py-2.5">Document number</th>
                 <th className="px-3 py-2.5">File</th>
                 <th className="px-3 py-2.5">Uploaded</th>
                 <th className="px-3 py-2.5 text-right">Actions</th>
@@ -212,6 +214,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
                         <span className="font-semibold text-navy-900">{d.type}</span>
                         {!knownTypes.has(d.type) ? <Badge tone="neutral" className="ml-1.5">Other</Badge> : null}
                       </td>
+                      <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-silver-700">{d.code || <span className="font-sans text-silver-500" title="The code is given when you save">On save</span>}</td>
                       <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-navy-800">{d.number || <span className="font-sans text-silver-500">—</span>}</td>
                       <td className="max-w-64 px-3 py-2.5">
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -247,11 +250,11 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
 
                     {panel === 'update' ? (
                       <tr className="bg-sapphire-50/50">
-                        <td colSpan={5} className="px-3 pb-3">
+                        <td colSpan={6} className="px-3 pb-3">
                           <div className="rounded-xl bg-surface p-3 ring-1 ring-sapphire-200">
                             <p className="mb-2 text-sm font-semibold text-navy-900">Update {d.type} <span className="font-normal text-silver-600">— the current file and number move to History; nothing is overwritten.</span></p>
                             <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
-                              <Field label="Document no. / code"><Input value={updNumber} onChange={(e) => setUpdNumber(e.target.value)} placeholder="Same or new number" /></Field>
+                              <Field label="Document number"><Input value={updNumber} onChange={(e) => setUpdNumber(e.target.value)} placeholder="Same or new number" /></Field>
                               <Field label="New file (optional if only the number changed)">
                                 <FilePicker file={updFile} onPick={(f) => pickFile(f, setUpdFile)} disabled={busy} label="Choose new file" />
                               </Field>
@@ -267,7 +270,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
 
                     {panel === 'remove' ? (
                       <tr className="bg-rose-50/60">
-                        <td colSpan={5} className="px-3 py-2.5">
+                        <td colSpan={6} className="px-3 py-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-rose-900">
                             <span>Remove <strong>{d.type}</strong>{versions ? <> and its {versions} earlier version{versions === 1 ? '' : 's'}</> : null} from this record? To replace a file, use Update instead.</span>
                             <span className="flex gap-2">
@@ -281,7 +284,7 @@ export function DocumentManagerWithHistory({ value, onChange, readOnly = false, 
 
                     {panel === 'history' ? (
                       <tr className="bg-sapphire-50/50">
-                        <td colSpan={5} className="px-3 pb-3">
+                        <td colSpan={6} className="px-3 pb-3">
                           <VersionHistory
                             doc={d}
                             revealKey={i}

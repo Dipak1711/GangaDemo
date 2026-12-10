@@ -197,7 +197,9 @@ export interface PartyDocument {
   /** Key of the stored file (IndexedDB). Missing on entries saved before files were kept. */
   id?: ID
   type: string
-  /** Document number / code, e.g. GSTIN, PAN, agreement no. */
+  /** Code the system gives the document when it is first saved, e.g. DOC-0001. Missing until then. */
+  code?: string
+  /** The document's own number as typed, e.g. the Aadhar or PAN number. Optional. */
   number?: string
   fileName: string
   mime?: string

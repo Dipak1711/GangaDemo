@@ -9,6 +9,7 @@ import { fileUrl, insert, list, rpc, update, uploadFile, type Row } from '@/erp/
 import { useSession } from '@/erp/session'
 import { BackLink, Fields, formatDay, formatWhen, Loading, missing, Panel, Status, toValues, useAction, useLoad, type FieldDef } from '@/erp/ui'
 import { formatBytes, MAX_FILE_BYTES } from '@/lib/fileStore'
+import { GenerateCodeButton } from '@/components/common/documentParts'
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx'
 
@@ -67,6 +68,7 @@ function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: s
   // Papers about a person start as confidential.
   const [draft, setDraft] = useState<Row>({ confidentiality: entityType === 'employee' || entityType === 'drawing_revision' ? 'confidential' : 'internal' })
   const [file, setFile] = useState<File | null>(null)
+  const [code, setCode] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const save = async () => {
     const found = missing(fields, draft)
@@ -75,7 +77,7 @@ function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: s
     let created = false
     const ok = await run(async () => {
       checkFile(file)
-      const doc = await insert('documents', { ...asRecord(fields, draft), company_id: companyId, entity_type: entityType, entity_id: entityId })
+      const doc = await insert('documents', { ...asRecord(fields, draft), ...(code.trim() ? { code: code.trim() } : {}), company_id: companyId, entity_type: entityType, entity_id: entityId })
       created = true
       await addVersion(doc, file!, '')
     }, 'Document added.')
@@ -83,6 +85,10 @@ function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: s
   }
   return (
     <div className="rounded-lg bg-silver-50 p-3 ring-1 ring-silver-200">
+      <div className="mb-3 max-w-xs">
+        <label className="mb-1 flex items-center justify-between gap-2 text-[13px] font-semibold text-silver-700">Document code <GenerateCodeButton companyId={companyId} onCode={setCode} /></label>
+        <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Blank = automatic" maxLength={30} className="font-mono" aria-label="Document code" />
+      </div>
       <Fields fields={fields} draft={draft} onChange={setDraft} errors={errors} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <label className="text-sm text-navy-800">
