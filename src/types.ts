@@ -144,11 +144,19 @@ export interface Designation {
 /* Drop-down lists (managed under Admin / Security)                    */
 /* ------------------------------------------------------------------ */
 
-export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes'
+export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes' | 'sectors'
+/** Places a document type can be offered. */
+export type DocSection = 'owner' | 'company' | 'branch' | 'department' | 'sales'
+/** How a company type lays out its owners: one owner with no split, or several partners/directors with percentages. */
+export type CompanyLayout = 'single_owner' | 'multi_partner'
 export interface DropdownItem {
   id: ID
   label: string
   active: boolean
+  /** Document types only: the sections where the type is offered. */
+  sections?: DocSection[]
+  /** Company types only. */
+  layout?: CompanyLayout
 }
 /** Master option lists, each kept in display order. */
 export type DropdownLists = Record<DropdownKey, DropdownItem[]>

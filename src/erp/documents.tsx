@@ -41,14 +41,18 @@ async function openVersion(version: Row, action: 'view' | 'download') {
   }
 }
 
-function useDocumentFields(companyId: string): FieldDef[] {
+/** The Drop-down Lists section a document belongs to, by what it is attached to. Other kinds see every document type. */
+const SECTION_OF: Record<string, string> = { company: 'company', branch: 'branch', customer: 'sales', dealer: 'sales', tender: 'sales', order: 'sales', quotation: 'sales' }
+
+function useDocumentFields(companyId: string, entityType?: string): FieldDef[] {
+  const section = entityType ? SECTION_OF[entityType] : undefined
   const { data } = useLoad(async () => {
     const [types, departments] = await Promise.all([list('dropdown_items', { list_key: 'documentTypes', active: true }, 'sort_order'), list('departments', { company_id: companyId }, 'code')])
     return { types, departments }
   }, [companyId])
   return [
     { key: 'title', label: 'Title', required: true },
-    { key: 'category', label: 'Document type', type: 'select', options: (data?.types ?? []).map((t) => [t.label, t.label]) },
+    { key: 'category', label: 'Document type', type: 'select', options: (data?.types ?? []).filter((t) => !section || (t.sections ?? []).includes(section)).map((t) => [t.label, t.label]) },
     { key: 'number', label: 'Document number' },
     { key: 'department_id', label: 'Department', type: 'select', options: (data?.departments ?? []).filter((d) => !d.archived_at).map((d) => [d.id, d.name]) },
     { key: 'confidentiality', label: 'Confidentiality', type: 'select', required: true, options: [['internal', 'Internal'], ['confidential', 'Confidential']] },
@@ -58,7 +62,7 @@ function useDocumentFields(companyId: string): FieldDef[] {
 const asRecord = (fields: FieldDef[], draft: Row) => ({ ...toValues(fields, draft), department_id: draft.department_id || null, category: draft.category ?? '' })
 
 function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: string; entityType: string; entityId: string | null; onDone: (created: boolean) => void }) {
-  const fields = useDocumentFields(companyId)
+  const fields = useDocumentFields(companyId, entityType)
   const { run, busy } = useAction()
   // Papers about a person start as confidential.
   const [draft, setDraft] = useState<Row>({ confidentiality: entityType === 'employee' || entityType === 'drawing_revision' ? 'confidential' : 'internal' })

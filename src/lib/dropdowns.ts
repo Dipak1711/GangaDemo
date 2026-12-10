@@ -27,6 +27,7 @@ export const DROPDOWN_CATEGORIES: DropdownCategory[] = [
   { key: 'contactMethods', label: 'Contact Methods', description: 'How a follow-up is made', usedIn: 'Sales → Follow-ups' },
   { key: 'dealerCategories', label: 'Dealer Categories', description: 'Kinds of dealer and distributor', usedIn: 'Sales → Dealers' },
   { key: 'tenderTypes', label: 'Tender Types', description: 'Kinds of tender and project', usedIn: 'Sales → Tenders' },
+  { key: 'sectors', label: 'Sectors', description: 'Industry sectors a company works in', usedIn: 'Company Profile → My Profile' },
 ]
 
 const DEFAULTS: Record<DropdownKey, string[]> = {
@@ -50,9 +51,10 @@ const DEFAULTS: Record<DropdownKey, string[]> = {
   contactMethods: [],
   dealerCategories: [],
   tenderTypes: [],
+  sectors: ['Agriculture', 'Agriculture machinery', 'Engineering', 'Manufacturing', 'Pharma', 'Chemicals', 'Food processing', 'Textiles', 'Automobile', 'Construction', 'Trading', 'IT and services', 'Other'],
 }
 
-const PREFIX: Record<DropdownKey, string> = { documentTypes: 'dt', companyTypes: 'ct', departments: 'dd', designations: 'dg', salutations: 'sl', customerTypes: 'cu', leadSources: 'ls', lostReasons: 'lr', contactMethods: 'cm', dealerCategories: 'dc', tenderTypes: 'tt' }
+const PREFIX: Record<DropdownKey, string> = { documentTypes: 'dt', companyTypes: 'ct', departments: 'dd', designations: 'dg', salutations: 'sl', customerTypes: 'cu', leadSources: 'ls', lostReasons: 'lr', contactMethods: 'cm', dealerCategories: 'dc', tenderTypes: 'tt', sectors: 'sc' }
 
 /** The pre-populated lists for a fresh install. Ids are stable so seeds stay deterministic. */
 export function seedDropdowns(): DropdownLists {

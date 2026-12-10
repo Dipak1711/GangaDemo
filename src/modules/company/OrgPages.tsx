@@ -78,7 +78,7 @@ export function DepartmentsPage() {
         {
           key: 'documents', label: 'Department documents', section: 'Documents', full: true,
           render: (d, set) => (
-            <DocumentManagerWithHistory value={d.documents} onChange={(next) => set('documents', next)} readOnly={!can('department.manage')} onPendingChange={(pending) => set('_pendingDocument', pending)} />
+            <DocumentManagerWithHistory section="department" value={d.documents} onChange={(next) => set('documents', next)} readOnly={!can('department.manage')} onPendingChange={(pending) => set('_pendingDocument', pending)} />
           ),
         },
       ]}

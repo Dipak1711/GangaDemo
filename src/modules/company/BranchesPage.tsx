@@ -145,7 +145,7 @@ function BranchForm({ initial, isNew, onClose, branches, canEdit, usage, busy, o
           {/* 2. Branch documents */}
           <FormSection title="Branch documents" cols={2}>
             <div className="col-span-full">
-              <DocumentManagerWithHistory value={draft.documents} onChange={(next) => set('documents', next)} readOnly={!canEdit} onPendingChange={(p) => { setPendingDocs(p); if (!p) clear('documents') }} />
+              <DocumentManagerWithHistory section="branch" value={draft.documents} onChange={(next) => set('documents', next)} readOnly={!canEdit} onPendingChange={(p) => { setPendingDocs(p); if (!p) clear('documents') }} />
               {errors.documents ? <p className="field-error mt-2 text-xs font-medium text-rose-700">{errors.documents}</p> : null}
             </div>
           </FormSection>

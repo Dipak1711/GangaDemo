@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { Download, Eye, History, Plus, RefreshCw, Trash2, Wand2 } from 'lucide-react'
-import type { DropdownKey, PartyDocument } from '@/types'
+import type { DocSection, DropdownKey, PartyDocument } from '@/types'
 import { useDocumentTypes } from '@/modules/company/papers'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -26,6 +26,8 @@ export interface DocumentManagerWithHistoryProps {
   readOnly?: boolean
   /** Which master list feeds the Document Type drop-down. */
   typesList?: DropdownKey
+  /** Which section the documents belong to; only the document types switched on for it are offered. */
+  section?: DocSection
   /** Told whether a file has been chosen but not yet added, so the form can refuse to save and lose it. */
   onPendingChange?: (pending: boolean) => void
 }
@@ -35,10 +37,10 @@ export interface DocumentManagerWithHistoryProps {
  * Updating a document never overwrites it: the previous file, number and
  * upload time move into that document's History, newest version on top.
  */
-export function DocumentManagerWithHistory({ value, onChange, readOnly = false, typesList = 'documentTypes', onPendingChange }: DocumentManagerWithHistoryProps) {
+export function DocumentManagerWithHistory({ value, onChange, readOnly = false, typesList = 'documentTypes', section, onPendingChange }: DocumentManagerWithHistoryProps) {
   const { actor, toast, pickFile, store, withNewVersion, download } = useDocumentFiles()
   const docs = value ?? []
-  const { active: docTypes, known: knownTypes } = useDocumentTypes(typesList)
+  const { active: docTypes, known: knownTypes } = useDocumentTypes(typesList, section)
 
   // upload bar
   const [picked, setPicked] = useState('')

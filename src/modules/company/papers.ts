@@ -5,7 +5,7 @@
  * A file chosen on screen waits in the browser until Save, then goes to the private store.
  */
 import { useEffect, useState } from 'react'
-import type { DocumentVersion, PartyDocument, RegistrationEntry } from '@/types'
+import type { DocSection, DocumentVersion, PartyDocument, RegistrationEntry } from '@/types'
 import { insert, list, rpc, update, uploadFile, type Row } from '@/erp/db'
 import { DEFAULT_REGISTRATIONS } from '@/lib/company'
 import { deleteFile, loadFile } from '@/lib/fileStore'
@@ -13,14 +13,15 @@ import { lookups } from '../management/strategy/service'
 
 type Actor = { userId: string; companyId: string }
 
-export function useDocumentTypes(listKey: string) {
-  const [labels, setLabels] = useState<{ label: string; active: boolean }[]>([])
+/** Document types offered in one section (owner, company, branch, department or sales); with no section, every active type. */
+export function useDocumentTypes(listKey: string, section?: DocSection) {
+  const [labels, setLabels] = useState<{ label: string; active: boolean; sections: string[] }[]>([])
   useEffect(() => {
     let live = true
-    list('dropdown_items', { list_key: listKey }, 'sort_order').then((rows) => live && setLabels(rows.map((r) => ({ label: r.label as string, active: Boolean(r.active) })))).catch(() => undefined)
+    list('dropdown_items', { list_key: listKey }, 'sort_order').then((rows) => live && setLabels(rows.map((r) => ({ label: r.label as string, active: Boolean(r.active), sections: (r.sections as string[] | null) ?? [] })))).catch(() => undefined)
     return () => { live = false }
   }, [listKey])
-  return { active: labels.filter((l) => l.active).map((l) => l.label), known: new Set(labels.map((l) => l.label)) }
+  return { active: labels.filter((l) => l.active && (!section || l.sections.includes(section))).map((l) => l.label), known: new Set(labels.map((l) => l.label)) }
 }
 
 const REG = 'registration:'

@@ -1,5 +1,6 @@
 /** My Profile data on Supabase: companies with their owners, contacts and social links. */
 import { insert, list, remove, update, type Row } from '@/erp/db'
+import { setCompanyTypeLayouts } from '@/lib/company'
 
 export interface Owner { id: string; code: string; salutation: string; name: string; designation: string; mobile: string; email: string; share: number | undefined; profit: number | undefined; loss: number | undefined; row_version?: number }
 export interface Contact { id: string; department: string; label: string; email: string; mobile: string; whatsapp: string }
@@ -43,7 +44,8 @@ export const profiles = {
   async choices(companyId: string) {
     const [items, departments] = await Promise.all([list('dropdown_items', { active: true }, 'sort_order'), companyId ? list('departments', { company_id: companyId, archived_at: null }, 'code') : Promise.resolve([] as Row[])])
     const by = (k: string) => items.filter((i) => i.list_key === k).map((i) => i.label as string)
-    return { companyTypes: by('companyTypes'), salutations: by('salutations'), departments: departments.map((d) => d.name as string) }
+    setCompanyTypeLayouts(items.filter((i) => i.list_key === 'companyTypes').map((i) => ({ label: i.label as string, layout: i.layout as string | null })))
+    return { companyTypes: by('companyTypes'), salutations: by('salutations'), sectors: by('sectors'), departments: departments.map((d) => d.name as string) }
   },
 
   async load(id: string): Promise<Profile> {

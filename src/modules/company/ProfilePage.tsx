@@ -216,7 +216,7 @@ const emptyPapers = (): Papers => ({
 })
 
 function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onBack, onSave, onSwitch }: {
-  base: Profile; basePapers: Papers; choices: { companyTypes: string[]; salutations: string[]; departments: string[] }; isNew: boolean; canEdit: boolean
+  base: Profile; basePapers: Papers; choices: { companyTypes: string[]; salutations: string[]; sectors: string[]; departments: string[] }; isNew: boolean; canEdit: boolean
   activeId: string | undefined; busy: boolean; onBack: () => void; onSave: (form: Profile, papers: Papers) => Promise<void>; onSwitch: () => void
 }) {
   const [form, setForm] = useState<Profile>(base)
@@ -312,7 +312,12 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
             </Select>
           </Field>
           {text('brand', 'Brand name')}
-          {text('sector', 'Sector', false, false, 'e.g. Agriculture machinery')}
+          <Field label="Sector" error={errors.sector}>
+            <Select value={form.sector ?? ''} onChange={(e) => setField('sector', e.target.value)}>
+              <option value="">Choose the sector…</option>
+              {(choices.sectors.includes(form.sector) || !form.sector ? choices.sectors : [...choices.sectors, form.sector]).map((s) => <option key={s} value={s}>{s}</option>)}
+            </Select>
+          </Field>
           <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="tagline" className="text-[13px] font-semibold text-silver-700">Tag line</label>
@@ -395,6 +400,7 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
                       <FileText className="h-4 w-4" /> {role.one} documents{papers.ownerDocuments[o.id]?.length ? ` (${papers.ownerDocuments[o.id].length})` : ''}
                     </p>
                     <DocumentManagerWithHistory
+                      section="owner"
                       value={papers.ownerDocuments[o.id]}
                       onChange={(next) => setOwnerDocuments(o.id, next)}
                       readOnly={!canEdit}
@@ -434,6 +440,7 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
         <FormSection title="Company Documents" icon={<FileText className="h-3.5 w-3.5" />} cols={2} className="shadow-card">
           <div className="col-span-full">
             <DocumentManagerWithHistory
+              section="company"
               value={papers.documents}
               onChange={(next) => setPapers((p) => ({ ...p, documents: next }))}
               readOnly={!canEdit}
