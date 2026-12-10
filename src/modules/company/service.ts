@@ -2,11 +2,11 @@
 import { insert, list, remove, update, type Row } from '@/erp/db'
 import { setCompanyTypeLayouts } from '@/lib/company'
 
-export interface Owner { id: string; code: string; salutation: string; name: string; designation: string; mobile: string; email: string; share: number | undefined; profit: number | undefined; loss: number | undefined; row_version?: number }
+export interface Owner { id: string; code: string; salutation: string; name: string; designation: string; mobile: string; email: string; country: string; state: string; city: string; pin: string; address1: string; share: number | undefined; profit: number | undefined; loss: number | undefined; row_version?: number }
 export interface Contact { id: string; department: string; label: string; email: string; mobile: string; whatsapp: string }
 export interface Social { id: string; platform: string; url: string }
 export interface Profile {
-  id: string; code: string; name: string; brand: string; sector: string; companyType: string; tagline: string; extraTaglines: string[]
+  id: string; code: string; name: string; brand: string; extraBrands: string[]; sector: string; sectors: string[]; companyType: string; tagline: string; extraTaglines: string[]
   website: string; currency: string
   address1: string; address2: string; city: string; taluka: string; district: string; state: string; country: string; pin: string
   owners: Owner[]; contacts: Contact[]; socialLinks: Social[]; row_version?: number
@@ -20,13 +20,13 @@ const FIXED_SOCIAL = ['Facebook', 'Instagram', 'LinkedIn', 'YouTube'] as const
 export { FIXED_SOCIAL }
 
 export const blankProfile = (): Profile => ({
-  id: '', code: '', name: '', brand: '', sector: '', companyType: '', tagline: '', extraTaglines: [], website: '', currency: 'INR',
+  id: '', code: '', name: '', brand: '', extraBrands: [], sector: '', sectors: [''], companyType: '', tagline: '', extraTaglines: [], website: '', currency: 'INR',
   address1: '', address2: '', city: '', taluka: '', district: '', state: 'Gujarat', country: 'India', pin: '',
   owners: [blankOwner([])], contacts: [blankContact()], socialLinks: [], fixed: {}, fixedIds: {},
 })
 let seq = 0
 const tmp = (p: string) => `new-${p}-${Date.now()}-${seq++}`
-export const blankOwner = (owners: Owner[]): Owner => ({ id: tmp('own'), code: `OWN-${String(owners.length + 1).padStart(2, '0')}`, salutation: '', name: '', designation: '', mobile: '', email: '', share: undefined, profit: undefined, loss: undefined })
+export const blankOwner = (owners: Owner[]): Owner => ({ id: tmp('own'), code: `OWN-${String(owners.length + 1).padStart(2, '0')}`, salutation: '', name: '', designation: '', mobile: '', email: '', country: 'India', state: '', city: '', pin: '', address1: '', share: undefined, profit: undefined, loss: undefined })
 export const blankContact = (): Contact => ({ id: tmp('ct'), department: '', label: '', email: '', mobile: '', whatsapp: '' })
 export const blankSocial = (): Social => ({ id: tmp('sl'), platform: '', url: '' })
 const isTemp = (id: string) => id.startsWith('new-')
@@ -58,9 +58,9 @@ export const profiles = {
     const lines: string[] = c.taglines ?? []
     const named = (p: string) => social.find((s) => s.platform === p)
     return {
-      id: c.id, code: c.code, name: c.name, brand: c.brand, sector: c.sector, companyType: c.company_type, tagline: lines[0] ?? '', extraTaglines: lines.slice(1),
+      id: c.id, code: c.code, name: c.name, brand: c.brand, extraBrands: c.extra_brands ?? [], sector: c.sector, sectors: (c.sectors as string[] | undefined)?.length ? c.sectors : [c.sector ?? ''], companyType: c.company_type, tagline: lines[0] ?? '', extraTaglines: lines.slice(1),
       website: c.website, currency: c.currency, address1: c.address1, address2: c.address2, city: c.city, taluka: c.taluka, district: c.district, state: c.state, country: c.country, pin: c.pin,
-      owners: owners.map((o) => ({ id: o.id, code: o.code, salutation: o.salutation, name: o.name, designation: o.designation, mobile: o.mobile, email: o.email, share: num(o.share_pct), profit: num(o.profit_pct), loss: num(o.loss_pct), row_version: o.row_version })),
+      owners: owners.map((o) => ({ id: o.id, code: o.code, salutation: o.salutation, name: o.name, designation: o.designation, mobile: o.mobile, email: o.email, country: o.country || 'India', state: o.state ?? '', city: o.city ?? '', pin: o.pin ?? '', address1: o.address1 ?? '', share: num(o.share_pct), profit: num(o.profit_pct), loss: num(o.loss_pct), row_version: o.row_version })),
       contacts: contacts.map((x) => ({ id: x.id, department: x.department, label: x.label, email: x.email, mobile: x.mobile, whatsapp: x.whatsapp })),
       socialLinks: social.filter((s) => !FIXED_SOCIAL.some((p) => p === s.platform)).map((s) => ({ id: s.id, platform: s.platform, url: s.url })),
       row_version: c.row_version,
@@ -71,9 +71,10 @@ export const profiles = {
 
   /** Saves the profile and brings its owners, contacts and links in line. Returns the company id. */
   async save(p: Profile, previous: Profile | null): Promise<{ id: string; owners: Record<string, string> }> {
+    const sectorList = p.sectors.map((s) => s.trim()).filter(Boolean)
     const taglines = [p.tagline.trim(), ...p.extraTaglines.map((t) => t.trim())].filter(Boolean)
     const values = {
-      name: p.name.trim(), brand: p.brand.trim(), sector: p.sector.trim(), company_type: p.companyType, taglines, website: p.website.trim(), currency: p.currency || 'INR',
+      name: p.name.trim(), brand: p.brand.trim(), extra_brands: p.extraBrands.map((b) => b.trim()).filter(Boolean), sector: sectorList.join(', '), sectors: sectorList, company_type: p.companyType, taglines, website: p.website.trim(), currency: p.currency || 'INR',
       address1: p.address1.trim(), address2: p.address2.trim(), city: p.city.trim(), taluka: p.taluka.trim(), district: p.district.trim(), state: p.state.trim(), country: p.country.trim(), pin: p.pin.trim(),
     }
     let companyId = p.id
@@ -83,6 +84,7 @@ export const profiles = {
     const single = p.companyType === 'Proprietorship'
     const owners = (single ? p.owners.slice(0, 1) : p.owners).map((o) => ({
       salutation: o.salutation, name: o.name.trim(), designation: (o.designation ?? '').trim(), mobile: o.mobile.trim(), email: o.email.trim(),
+      country: o.country.trim(), state: o.state.trim(), city: o.city.trim(), pin: o.pin.trim(), address1: o.address1.trim(),
       share_pct: single ? 100 : (o.share ?? null), profit_pct: o.profit ?? null, loss_pct: o.loss ?? null, _id: o.id, _v: o.row_version,
     }))
     const keepOwners = new Set(owners.map((o) => o._id))

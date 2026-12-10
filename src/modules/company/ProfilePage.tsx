@@ -25,6 +25,45 @@ import { blankContact, blankOwner, blankProfile, blankSocial, FIXED_SOCIAL, prof
 
 const ADDRESS: AddressKeyMap = { country: 'country', state: 'state', district: 'district', taluka: 'taluka', city: 'city', pincode: 'pin', line1: 'address1', line2: 'address2' }
 const ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city']
+/** An owner, partner or director's own address: country, state, city, pincode and one address line. */
+const OWNER_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', city: 'city', pincode: 'pin', line1: 'address1' }
+const OWNER_ADDRESS_HIDE: AddressPart[] = ['district', 'taluka', 'line2']
+const OTHER_SECTOR = '__other__'
+
+/** One drop-down per sector. A sector already picked in another row is not offered again; "Other" lets a new name be typed. */
+function SectorsField({ value, onChange, options, error }: { value: string[]; onChange: (next: string[]) => void; options: string[]; error?: string }) {
+  const [typing, setTyping] = useState<boolean[]>(() => value.map((v) => Boolean(v) && !options.includes(v)))
+  const flags = value.map((_, i) => typing[i] ?? false)
+  const set = (i: number, v: string) => onChange(value.map((s, j) => (j === i ? v : s)))
+  const mark = (i: number, on: boolean) => setTyping(value.map((_, j) => (j === i ? on : flags[j])))
+  const taken = (i: number) => new Set(value.filter((_, j) => j !== i).map((s) => s.trim().toLowerCase()).filter(Boolean))
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[13px] font-semibold text-silver-700">Sector</label>
+        <button type="button" onClick={() => { setTyping([...flags, false]); onChange([...value, '']) }} className="text-[11.5px] font-semibold text-sapphire-700 hover:underline">+ Add sector</button>
+      </div>
+      {value.map((v, i) => {
+        const left = options.filter((o) => !taken(i).has(o.toLowerCase()))
+        const custom = flags[i]
+        return (
+          <div key={i} className="flex items-start gap-1.5">
+            <div className={cn('grid min-w-0 flex-1 gap-1.5', custom && 'sm:grid-cols-2')}>
+              <Select aria-label={`Sector ${i + 1}`} value={custom ? OTHER_SECTOR : v} onChange={(e) => { if (e.target.value === OTHER_SECTOR) { mark(i, true); set(i, '') } else { mark(i, false); set(i, e.target.value) } }}>
+                <option value="">Choose the sector…</option>
+                {(!custom && v && !left.includes(v) ? [...left, v] : left).map((s) => <option key={s} value={s}>{s}</option>)}
+                <option value={OTHER_SECTOR}>Other (type a name)…</option>
+              </Select>
+              {custom ? <Input aria-label={`Sector ${i + 1} name`} autoFocus value={v} placeholder="Type the sector name" onChange={(e) => set(i, e.target.value)} /> : null}
+            </div>
+            {value.length > 1 ? <Button type="button" size="icon" variant="ghost" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} aria-label={`Remove sector ${i + 1}`} onClick={() => { setTyping(flags.filter((_, j) => j !== i)); onChange(value.filter((_, j) => j !== i)) }} /> : null}
+          </div>
+        )
+      })}
+      {error ? <p className="field-error text-xs font-medium text-rose-700">{error}</p> : null}
+    </div>
+  )
+}
 const SOCIAL_FIELDS: Array<{ key: (typeof FIXED_SOCIAL)[number] | 'website'; label: string; placeholder: string }> = [
   { key: 'website', label: 'Website', placeholder: 'www.example.com' },
   { key: 'Facebook', label: 'Facebook', placeholder: 'facebook.com/yourpage' },
@@ -49,6 +88,10 @@ function validate(c: Profile, papers: Papers): Record<string, string> {
   }
   if (!c.name.trim()) e.name = 'Company name is required.'
   if (!c.companyType) e.companyType = 'Choose the company type.'
+  const named = c.sectors.map((s) => s.trim().toLowerCase()).filter(Boolean)
+  if (new Set(named).size !== named.length) e.sectors = 'A sector is listed twice. Each sector can be added once.'
+  const brands = [c.brand, ...c.extraBrands].map((b) => b.trim().toLowerCase()).filter(Boolean)
+  if (new Set(brands).size !== brands.length) e.brand = 'A brand name is listed twice.'
   const owners = isSingleOwner(c.companyType) ? c.owners.slice(0, 1) : c.owners
   if (!owners.length) e.owners = 'Add at least one owner.'
   owners.forEach((o, i) => {
@@ -56,6 +99,7 @@ function validate(c: Profile, papers: Papers): Record<string, string> {
     if (o.share !== undefined && (Number.isNaN(o.share) || o.share < 0 || o.share > 100)) e[`owners.${i}.share`] = 'Between 0 and 100.'
     if (o.mobile.trim() && !phoneOk(o.mobile)) e[`owners.${i}.mobile`] = 'Enter a 10-digit mobile number.'
     if (o.email.trim() && !EMAIL.test(o.email.trim())) e[`owners.${i}.email`] = 'Enter a valid email address.'
+    for (const [part, msg] of Object.entries(validateAddress(readAddress(o as unknown as Record<string, unknown>, OWNER_ADDRESS)))) e[`owners.${i}.addr.${part}`] = msg as string
   })
   const total = owners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0)
   if (shareLabel(c.companyType) && total > 100.0001) e.owners = `Shares add up to ${total}% — they can't be more than 100%.`
@@ -311,13 +355,21 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
               {types.map((o) => <option key={o} value={o}>{o}</option>)}
             </Select>
           </Field>
-          {text('brand', 'Brand name')}
-          <Field label="Sector" error={errors.sector}>
-            <Select value={form.sector ?? ''} onChange={(e) => setField('sector', e.target.value)}>
-              <option value="">Choose the sector…</option>
-              {(choices.sectors.includes(form.sector) || !form.sector ? choices.sectors : [...choices.sectors, form.sector]).map((s) => <option key={s} value={s}>{s}</option>)}
-            </Select>
-          </Field>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="brand" className="text-[13px] font-semibold text-silver-700">Brand name</label>
+              {canEdit ? <button type="button" onClick={() => setField('extraBrands', [...form.extraBrands, ''])} className="text-[11.5px] font-semibold text-sapphire-700 hover:underline">+ Add brand name</button> : null}
+            </div>
+            {longText(form.brand ?? '', (v) => setField('brand', v), { id: 'brand', invalid: Boolean(errors.brand) })}
+            {form.extraBrands.map((line, i) => (
+              <div key={i} className="flex items-start gap-1.5">
+                <div className="min-w-0 flex-1">{longText(line, (v) => setField('extraBrands', form.extraBrands.map((t, j) => (j === i ? v : t))), { 'aria-label': `Brand name ${i + 2}`, placeholder: `Brand name ${i + 2}` })}</div>
+                {canEdit ? <Button type="button" size="icon" variant="ghost" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} onClick={() => setField('extraBrands', form.extraBrands.filter((_, j) => j !== i))} aria-label={`Remove brand name ${i + 2}`} /> : null}
+              </div>
+            ))}
+            {errors.brand ? <p className="field-error text-xs font-medium text-rose-700">{errors.brand}</p> : null}
+          </div>
+          <SectorsField value={form.sectors} onChange={(next) => setField('sectors', next)} options={choices.sectors} error={errors.sectors} />
           <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="tagline" className="text-[13px] font-semibold text-silver-700">Tag line</label>
@@ -393,6 +445,16 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
                       <Field label="Email" error={errors[`owners.${i}.email`]}>
                         <Input type="email" value={o.email} onChange={(e) => setOwner(i, { email: e.target.value })} invalid={Boolean(errors[`owners.${i}.email`])} />
                       </Field>
+                    </div>
+                    <div className="min-w-0 border-t border-silver-200 pt-3">
+                      <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-silver-700"><MapPin className="h-4 w-4" /> {role.one} address</p>
+                      <CascadingAddressFields
+                        value={readAddress(o as unknown as Record<string, unknown>, OWNER_ADDRESS)}
+                        onChange={(next) => setOwner(i, writeAddress(next, OWNER_ADDRESS) as Partial<Owner>)}
+                        errors={Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith(`owners.${i}.addr.`)).map(([k, v]) => [k.slice(`owners.${i}.addr.`.length), v])) as AddressErrors}
+                        hide={OWNER_ADDRESS_HIDE}
+                        disabled={!canEdit}
+                      />
                     </div>
                   </div>
                   <div className="min-w-0 border-t border-silver-300 p-3">
