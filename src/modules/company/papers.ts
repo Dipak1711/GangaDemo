@@ -5,7 +5,7 @@
  * A file chosen on screen waits in the browser until Save, then goes to the private store.
  */
 import { useEffect, useState } from 'react'
-import type { DocumentVersion, PartyDocument, RegistrationEntry } from '@/types'
+import type { DocSection, DocumentVersion, PartyDocument, RegistrationEntry } from '@/types'
 import { insert, list, rpc, update, uploadFile, type Row } from '@/erp/db'
 import { DEFAULT_REGISTRATIONS } from '@/lib/company'
 import { deleteFile, loadFile } from '@/lib/fileStore'
@@ -13,14 +13,15 @@ import { lookups } from '../management/strategy/service'
 
 type Actor = { userId: string; companyId: string }
 
-export function useDocumentTypes(listKey: string) {
-  const [labels, setLabels] = useState<{ label: string; active: boolean }[]>([])
+/** Document types offered in one section (owner, company, branch, department or sales); with no section, every active type. */
+export function useDocumentTypes(listKey: string, section?: DocSection) {
+  const [labels, setLabels] = useState<{ label: string; active: boolean; sections: string[] }[]>([])
   useEffect(() => {
     let live = true
-    list('dropdown_items', { list_key: listKey }, 'sort_order').then((rows) => live && setLabels(rows.map((r) => ({ label: r.label as string, active: Boolean(r.active) })))).catch(() => undefined)
+    list('dropdown_items', { list_key: listKey }, 'sort_order').then((rows) => live && setLabels(rows.map((r) => ({ label: r.label as string, active: Boolean(r.active), sections: (r.sections as string[] | null) ?? [] })))).catch(() => undefined)
     return () => { live = false }
   }, [listKey])
-  return { active: labels.filter((l) => l.active).map((l) => l.label), known: new Set(labels.map((l) => l.label)) }
+  return { active: labels.filter((l) => l.active && (!section || l.sections.includes(section))).map((l) => l.label), known: new Set(labels.map((l) => l.label)) }
 }
 
 const REG = 'registration:'
@@ -39,7 +40,7 @@ function toParty(doc: Row, versions: Row[], who: (id: string | null) => string):
     return { id: sb(v.storage_path), number: v.note, fileName: v.file_name, mime: v.mime, size: v.size, uploadedAt: v.uploaded_at, uploadedBy: who(v.uploaded_by), replacedAt: next.uploaded_at, replacedBy: who(next.uploaded_by) }
   })
   return {
-    docId: doc.id, type: doc.title, number: doc.number, fileName: current?.file_name ?? '', mime: current?.mime, size: current?.size,
+    docId: doc.id, code: doc.code, type: doc.title, number: doc.number, fileName: current?.file_name ?? '', mime: current?.mime, size: current?.size,
     id: current ? sb(current.storage_path) : undefined, uploadedAt: current?.uploaded_at, uploadedBy: current ? who(current.uploaded_by) : undefined, history,
   }
 }
@@ -76,8 +77,13 @@ async function uploadLocal(companyId: string, docId: string, id: string, fileNam
 async function saveGroup(
   companyId: string, category: (d: PartyDocument) => string, confidentiality: 'internal' | 'confidential', before: PartyDocument[], after: PartyDocument[],
   entity: { type: string; id: string } = { type: 'company', id: companyId }, extra: Row = {},
+  /** 'coded': everything except new documents left without a code. 'blank': only those. 'all': both. */
+  pass: 'coded' | 'blank' | 'all' = 'all',
 ) {
-  for (const old of before) {
+  const blankNew = (d: PartyDocument) => !d.docId && !(d.code ?? '').trim()
+  if (pass === 'blank') after = after.filter(blankNew)
+  else if (pass === 'coded') after = after.filter((d) => !blankNew(d))
+  if (pass !== 'blank') for (const old of before) {
     if (old.docId && !after.some((d) => d.docId === old.docId)) {
       const row = (await list('documents', { id: old.docId }))[0]
       if (row) await update('documents', { id: old.docId }, { archived_at: new Date().toISOString() }, row.row_version)
@@ -91,13 +97,13 @@ async function saveGroup(
     if (!d.docId) {
       // A registration with neither number nor file is just an empty slot.
       if (!(d.number ?? '').trim() && !hasNewFile) continue
-      const doc = await insert('documents', { ...extra, company_id: companyId, entity_type: entity.type, entity_id: entity.id, title: d.type, category: category(d), number: (d.number ?? '').trim(), confidentiality })
+      const doc = await insert('documents', { ...extra, company_id: companyId, entity_type: entity.type, entity_id: entity.id, title: d.type, category: category(d), number: (d.number ?? '').trim(), ...((d.code ?? '').trim() ? { code: (d.code ?? '').trim() } : {}), confidentiality })
       for (const v of sequence) if (isLocal(v.id)) await uploadLocal(companyId, doc.id, v.id!, v.fileName, v.mime, v.number ?? '')
       void entry
       continue
     }
     if (hasNewFile) for (const v of sequence) if (isLocal(v.id)) await uploadLocal(companyId, d.docId, v.id!, v.fileName, v.mime, v.number ?? '')
-    if (previous && ((previous.number ?? '') !== (d.number ?? '').trim() || previous.type !== d.type)) {
+    if (pass !== 'blank' && previous && ((previous.number ?? '') !== (d.number ?? '').trim() || previous.type !== d.type)) {
       const row = (await list('documents', { id: d.docId }))[0]
       await update('documents', { id: d.docId }, { number: (d.number ?? '').trim(), title: d.type }, row?.row_version)
     }
@@ -106,11 +112,15 @@ async function saveGroup(
 
 export async function savePapers(companyId: string, ownerIds: Record<string, string>, before: Papers | null, after: Papers) {
   const none: PartyDocument[] = []
-  await saveGroup(companyId, (d) => REG + (d as RegistrationEntry).key, 'internal', before?.registrations ?? none, after.registrations)
-  await saveGroup(companyId, (d) => d.type, 'internal', before?.documents ?? none, after.documents)
-  for (const [tempId, docs] of Object.entries(after.ownerDocuments)) {
-    const real = ownerIds[tempId]
-    if (real) await saveGroup(companyId, () => OWNER + real, 'confidential', before?.ownerDocuments[real] ?? none, docs)
+  // Documents with a typed or generated code go in first, so a document left blank (which takes the next free code)
+  // can never take a code someone chose for another document in the same save.
+  for (const pass of ['coded', 'blank'] as const) {
+    await saveGroup(companyId, (d) => REG + (d as RegistrationEntry).key, 'internal', before?.registrations ?? none, after.registrations, undefined, {}, pass)
+    await saveGroup(companyId, (d) => d.type, 'internal', before?.documents ?? none, after.documents, undefined, {}, pass)
+    for (const [tempId, docs] of Object.entries(after.ownerDocuments)) {
+      const real = ownerIds[tempId]
+      if (real) await saveGroup(companyId, () => OWNER + real, 'confidential', before?.ownerDocuments[real] ?? none, docs, undefined, {}, pass)
+    }
   }
 }
 

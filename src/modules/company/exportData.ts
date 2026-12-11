@@ -14,7 +14,7 @@ export async function profileForExport(actor: Actor, companyId: string): Promise
   ])
   const p: Papers = papers
   const company = {
-    id: profile.id, code: profile.code, name: profile.name, brand: profile.brand, tagline: profile.tagline, extraTaglines: profile.extraTaglines, sector: profile.sector,
+    id: profile.id, code: profile.code, name: profile.name, brand: [profile.brand, ...profile.extraBrands].filter(Boolean).join(', '), tagline: profile.tagline, extraTaglines: profile.extraTaglines, sector: profile.sectors.filter(Boolean).join(', ') || profile.sector,
     owner: profile.owners[0]?.name ?? '', ownerSalutation: profile.owners[0]?.salutation ?? '', companyType: profile.companyType,
     gstin: '', pan: '', msme: '', email: '', mobile: '', address1: profile.address1, address2: profile.address2, city: profile.city, taluka: profile.taluka, district: profile.district,
     state: profile.state, country: profile.country, pin: profile.pin, website: profile.website, whatsapp: '',

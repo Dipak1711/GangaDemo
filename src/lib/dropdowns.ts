@@ -21,6 +21,14 @@ export const DROPDOWN_CATEGORIES: DropdownCategory[] = [
   { key: 'departments', label: 'Departments', description: 'Department names for company contacts', usedIn: 'Company Profile → My Profile (contacts)' },
   { key: 'designations', label: 'Designations', description: 'Job titles offered per department', usedIn: 'Company Profile → Designation' },
   { key: 'salutations', label: 'Salutations', description: 'Titles shown before a person’s name', usedIn: 'My Profile (owner) and Designation (person)' },
+  { key: 'customerTypes', label: 'Customer Types', description: 'Classification of customers', usedIn: 'Sales → Customers' },
+  { key: 'leadSources', label: 'Lead Sources', description: 'Where a lead or enquiry came from', usedIn: 'Sales → Leads and Enquiries' },
+  { key: 'lostReasons', label: 'Lost Reasons', description: 'Why a lead or enquiry was lost', usedIn: 'Sales → Leads and Enquiries' },
+  { key: 'contactMethods', label: 'Contact Methods', description: 'How a follow-up is made', usedIn: 'Sales → Follow-ups' },
+  { key: 'dealerCategories', label: 'Dealer Categories', description: 'Kinds of dealer and distributor', usedIn: 'Sales → Dealers' },
+  { key: 'tenderTypes', label: 'Tender Types', description: 'Kinds of tender and project', usedIn: 'Sales → Tenders' },
+  { key: 'mainDepartments', label: 'Main Departments', description: 'Names offered for a main (top-level) department', usedIn: 'Company Profile → Department' },
+  { key: 'sectors', label: 'Sectors', description: 'Industry sectors a company works in', usedIn: 'Company Profile → My Profile' },
 ]
 
 const DEFAULTS: Record<DropdownKey, string[]> = {
@@ -38,9 +46,17 @@ const DEFAULTS: Record<DropdownKey, string[]> = {
     'HR Executive', 'Service Engineer', 'Supervisor',
   ],
   salutations: ['Mr.', 'Mrs.', 'Ms.'],
+  customerTypes: [],
+  leadSources: [],
+  lostReasons: [],
+  contactMethods: [],
+  dealerCategories: [],
+  tenderTypes: [],
+  mainDepartments: ['Management & Administration', 'Sales & Marketing', 'Engineering, Design & Production', 'Purchase, Supply Chain & Warehouse', 'Finance & Accounts', 'Legal & Compliance', 'HR & Administration', 'Assets & Maintenance', 'IT, ERP & Digital Systems', 'Business Extensions (Export, Import, Tender, Exhibition & After-Sales Service)', 'Government Information & Compliance Centre'],
+  sectors: ['Agriculture', 'Agriculture machinery', 'Engineering', 'Manufacturing', 'Pharma', 'Chemicals', 'Food processing', 'Textiles', 'Automobile', 'Construction', 'Trading', 'IT and services', 'Other'],
 }
 
-const PREFIX: Record<DropdownKey, string> = { documentTypes: 'dt', companyTypes: 'ct', departments: 'dd', designations: 'dg', salutations: 'sl' }
+const PREFIX: Record<DropdownKey, string> = { documentTypes: 'dt', companyTypes: 'ct', departments: 'dd', designations: 'dg', salutations: 'sl', customerTypes: 'cu', leadSources: 'ls', lostReasons: 'lr', contactMethods: 'cm', dealerCategories: 'dc', tenderTypes: 'tt', sectors: 'sc', mainDepartments: 'md' }
 
 /** The pre-populated lists for a fresh install. Ids are stable so seeds stay deterministic. */
 export function seedDropdowns(): DropdownLists {

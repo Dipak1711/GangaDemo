@@ -9,6 +9,7 @@ import { fileUrl, insert, list, rpc, update, uploadFile, type Row } from '@/erp/
 import { useSession } from '@/erp/session'
 import { BackLink, Fields, formatDay, formatWhen, Loading, missing, Panel, Status, toValues, useAction, useLoad, type FieldDef } from '@/erp/ui'
 import { formatBytes, MAX_FILE_BYTES } from '@/lib/fileStore'
+import { GenerateCodeButton } from '@/components/common/documentParts'
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx'
 
@@ -41,14 +42,18 @@ async function openVersion(version: Row, action: 'view' | 'download') {
   }
 }
 
-function useDocumentFields(companyId: string): FieldDef[] {
+/** The Drop-down Lists section a document belongs to, by what it is attached to. Other kinds see every document type. */
+const SECTION_OF: Record<string, string> = { company: 'company', branch: 'branch', customer: 'sales', dealer: 'sales', tender: 'sales', order: 'sales', quotation: 'sales' }
+
+function useDocumentFields(companyId: string, entityType?: string): FieldDef[] {
+  const section = entityType ? SECTION_OF[entityType] : undefined
   const { data } = useLoad(async () => {
     const [types, departments] = await Promise.all([list('dropdown_items', { list_key: 'documentTypes', active: true }, 'sort_order'), list('departments', { company_id: companyId }, 'code')])
     return { types, departments }
   }, [companyId])
   return [
     { key: 'title', label: 'Title', required: true },
-    { key: 'category', label: 'Document type', type: 'select', options: (data?.types ?? []).map((t) => [t.label, t.label]) },
+    { key: 'category', label: 'Document type', type: 'select', options: (data?.types ?? []).filter((t) => !section || (t.sections ?? []).includes(section)).map((t) => [t.label, t.label]) },
     { key: 'number', label: 'Document number' },
     { key: 'department_id', label: 'Department', type: 'select', options: (data?.departments ?? []).filter((d) => !d.archived_at).map((d) => [d.id, d.name]) },
     { key: 'confidentiality', label: 'Confidentiality', type: 'select', required: true, options: [['internal', 'Internal'], ['confidential', 'Confidential']] },
@@ -58,11 +63,12 @@ function useDocumentFields(companyId: string): FieldDef[] {
 const asRecord = (fields: FieldDef[], draft: Row) => ({ ...toValues(fields, draft), department_id: draft.department_id || null, category: draft.category ?? '' })
 
 function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: string; entityType: string; entityId: string | null; onDone: (created: boolean) => void }) {
-  const fields = useDocumentFields(companyId)
+  const fields = useDocumentFields(companyId, entityType)
   const { run, busy } = useAction()
   // Papers about a person start as confidential.
   const [draft, setDraft] = useState<Row>({ confidentiality: entityType === 'employee' || entityType === 'drawing_revision' ? 'confidential' : 'internal' })
   const [file, setFile] = useState<File | null>(null)
+  const [code, setCode] = useState('')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const save = async () => {
     const found = missing(fields, draft)
@@ -71,7 +77,7 @@ function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: s
     let created = false
     const ok = await run(async () => {
       checkFile(file)
-      const doc = await insert('documents', { ...asRecord(fields, draft), company_id: companyId, entity_type: entityType, entity_id: entityId })
+      const doc = await insert('documents', { ...asRecord(fields, draft), ...(code.trim() ? { code: code.trim() } : {}), company_id: companyId, entity_type: entityType, entity_id: entityId })
       created = true
       await addVersion(doc, file!, '')
     }, 'Document added.')
@@ -79,6 +85,10 @@ function NewDocument({ companyId, entityType, entityId, onDone }: { companyId: s
   }
   return (
     <div className="rounded-lg bg-silver-50 p-3 ring-1 ring-silver-200">
+      <div className="mb-3 max-w-xs">
+        <label className="mb-1 flex items-center justify-between gap-2 text-[13px] font-semibold text-silver-700">Document code <GenerateCodeButton companyId={companyId} onCode={setCode} /></label>
+        <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Blank = automatic" maxLength={30} className="font-mono" aria-label="Document code" />
+      </div>
       <Fields fields={fields} draft={draft} onChange={setDraft} errors={errors} />
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <label className="text-sm text-navy-800">

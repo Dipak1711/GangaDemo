@@ -64,9 +64,11 @@ export interface CompanyOwner {
   email: string
   /** Shareholding (company) or profit share (partnership), in percent. */
   share?: number
-  /** A director's part of profit and of loss, in percent. */
+  /** Part of profit and loss, in percent (one figure for both). */
   profit?: number
   loss?: number
+  /** Part of the work, in percent. */
+  working?: number
   /** Identity and other papers of this person. */
   documents?: PartyDocument[]
 }
@@ -144,11 +146,19 @@ export interface Designation {
 /* Drop-down lists (managed under Admin / Security)                    */
 /* ------------------------------------------------------------------ */
 
-export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations'
+export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes' | 'sectors' | 'mainDepartments'
+/** Places a document type can be offered. */
+export type DocSection = 'owner' | 'company' | 'branch' | 'department' | 'sales'
+/** How a company type lays out its owners: one owner with no split, or several partners/directors with percentages. */
+export type CompanyLayout = 'single_owner' | 'multi_partner'
 export interface DropdownItem {
   id: ID
   label: string
   active: boolean
+  /** Document types only: the sections where the type is offered. */
+  sections?: DocSection[]
+  /** Company types only. */
+  layout?: CompanyLayout
 }
 /** Master option lists, each kept in display order. */
 export type DropdownLists = Record<DropdownKey, DropdownItem[]>
@@ -187,7 +197,9 @@ export interface PartyDocument {
   /** Key of the stored file (IndexedDB). Missing on entries saved before files were kept. */
   id?: ID
   type: string
-  /** Document number / code, e.g. GSTIN, PAN, agreement no. */
+  /** Code the system gives the document when it is first saved, e.g. DOC-0001. Missing until then. */
+  code?: string
+  /** The document's own number as typed, e.g. the Aadhar or PAN number. Optional. */
   number?: string
   fileName: string
   mime?: string

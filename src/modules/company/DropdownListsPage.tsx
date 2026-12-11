@@ -1,7 +1,7 @@
 /** Drop-down lists on Supabase. The look is the old page; only the data moved. */
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowDownAZ, ArrowUp, ListOrdered, Lock, Plus, Save, Trash2 } from 'lucide-react'
-import type { DropdownItem, DropdownKey, DropdownLists } from '@/types'
+import type { CompanyLayout, DocSection, DropdownItem, DropdownKey, DropdownLists } from '@/types'
 import { useToast } from '@/store/ToastContext'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -11,13 +11,25 @@ import { PageHeader } from '@/components/ui/Layout'
 import { DROPDOWN_CATEGORIES as ALL_CATEGORIES, sameLabel } from '@/lib/dropdowns'
 import { cn, uid } from '@/lib/utils'
 import type { Row } from '@/erp/db'
-import { insert, list, update } from '@/erp/db'
+import { insert, list, remove, update } from '@/erp/db'
 import { useSession } from '@/erp/session'
 import { Loading, useAction, useLoad } from '@/erp/ui'
 
-// Departments and designations are real tables now (their own pages), so only these three lists remain here.
-const DROPDOWN_CATEGORIES = ALL_CATEGORIES.filter((c) => ['documentTypes', 'companyTypes', 'salutations'].includes(c.key))
-const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments: [], designations: [], salutations: [] }
+// Departments and designations are real tables now (their own pages), so only these lists remain here.
+const DROPDOWN_CATEGORIES = ALL_CATEGORIES.filter((c) => ['documentTypes', 'companyTypes', 'salutations', 'customerTypes', 'leadSources', 'lostReasons', 'contactMethods', 'dealerCategories', 'tenderTypes', 'sectors', 'mainDepartments'].includes(c.key))
+const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments: [], designations: [], salutations: [], customerTypes: [], leadSources: [], lostReasons: [], contactMethods: [], dealerCategories: [], tenderTypes: [], sectors: [], mainDepartments: [] }
+
+const SECTIONS: Array<{ key: DocSection; label: string }> = [
+  { key: 'owner', label: 'Owner / Partner Documents' }, { key: 'company', label: 'Company Documents' }, { key: 'branch', label: 'Branches' },
+  { key: 'department', label: 'Department' }, { key: 'sales', label: 'Sales' },
+]
+const ALL_SECTIONS = SECTIONS.map((s) => s.key)
+const LAYOUTS: Array<{ key: CompanyLayout; label: string; hint: string }> = [
+  { key: 'single_owner', label: 'Proprietorship layout', hint: 'One owner, no percentage split' },
+  { key: 'multi_partner', label: 'Partnership / LLP / Private Limited layout', hint: 'Several partners or directors, with ownership and profit/loss %' },
+]
+const STANDARD_TYPES = ['Proprietorship', 'Partnership', 'LLP', 'Private Limited']
+const layoutName = (k?: CompanyLayout) => LAYOUTS.find((l) => l.key === k)?.label ?? 'Not set'
 
 function Switch({ checked, onChange, disabled, label }: { checked: boolean; onChange: (next: boolean) => void; disabled?: boolean; label: string }) {
   return (
@@ -44,13 +56,16 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
 
   const saved = useMemo(() => {
     const out: DropdownLists = { ...EMPTY }
-    for (const k of Object.keys(out) as DropdownKey[]) out[k] = rows.filter((x) => x.list_key === k).sort((a, b) => a.sort_order - b.sort_order).map((x) => ({ id: x.id, label: x.label, active: x.active }))
+    for (const k of Object.keys(out) as DropdownKey[]) out[k] = rows.filter((x) => x.list_key === k).sort((a, b) => a.sort_order - b.sort_order).map((x) => ({ id: x.id, label: x.label, active: x.active, ...(k === 'documentTypes' ? { sections: ((x.sections ?? ALL_SECTIONS) as DocSection[]) } : {}), ...(k === 'companyTypes' ? { layout: (x.layout ?? undefined) as CompanyLayout | undefined } : {}) }))
     return out
   }, [rows])
   const [draft, setDraft] = useState<DropdownLists | null>(null)
   const [selected, setSelected] = useState<DropdownKey>(DROPDOWN_CATEGORIES[0].key)
   const [newLabel, setNewLabel] = useState('')
   const [addError, setAddError] = useState('')
+  const [section, setSection] = useState<'all' | DocSection>('all')
+  const [newLayout, setNewLayout] = useState<CompanyLayout | ''>('')
+  const perSection = selected === 'documentTypes' && section !== 'all'
 
   const working = draft ?? saved
   const items = working[selected]
@@ -69,8 +84,11 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
     if (!label) return setAddError('Type a name to add.')
     if (label.length > 60) return setAddError('Keep it under 60 characters.')
     if (items.some((i) => sameLabel(i.label, label))) return setAddError(`“${label}” is already in this list.`)
-    setItems([...items, { id: uid(selected), label, active: true }])
+    if (selected === 'companyTypes' && !newLayout) return setAddError('Choose the layout this company type should follow.')
+    const extra = selected === 'documentTypes' ? { sections: section === 'all' ? [...ALL_SECTIONS] : [section] } : selected === 'companyTypes' ? { layout: newLayout as CompanyLayout } : {}
+    setItems([...items, { id: uid(selected), label, active: true, ...extra }])
     setNewLabel('')
+    setNewLayout('')
     setAddError('')
   }
   const move = (index: number, by: -1 | 1) => {
@@ -81,8 +99,20 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
     setItems(next)
   }
   const sortAZ = () => setItems([...items].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })))
-  const toggle = (id: string, active: boolean) => setItems(items.map((i) => (i.id === id ? { ...i, active } : i)))
+  const toggle = (id: string, on: boolean) => setItems(items.map((i) => {
+    if (i.id !== id) return i
+    if (!perSection) return { ...i, active: on }
+    const have = i.sections ?? ALL_SECTIONS
+    return { ...i, sections: ALL_SECTIONS.filter((s) => (s === section ? on : have.includes(s))) }
+  }))
+  const setLayout = (id: string, layout: CompanyLayout) => setItems(items.map((i) => (i.id === id ? { ...i, layout } : i)))
   const removeUnsaved = (id: string) => setItems(items.filter((i) => i.id !== id))
+  /** The four standard company types carry built-in layout rules, so they stay. Anything else can be removed. */
+  const removable = (i: DropdownItem) => !(selected === 'companyTypes' && STANDARD_TYPES.includes(i.label))
+  const removeItem = (i: DropdownItem) => {
+    if (savedIds.has(i.id) && !window.confirm(`Remove “${i.label}” from ${category.label}?\n\nNothing is deleted until you press Save. Records that already use it keep their value. To hide it from just one section, use that section's switch instead.`)) return
+    setItems(items.filter((x) => x.id !== i.id))
+  }
 
   const save = () => {
     if (!canEdit || !draft) return
@@ -94,10 +124,13 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
     void run(async () => {
       for (const c of touched) {
         const before = new Map(saved[c.key].map((i) => [i.id, i]))
+        const kept = new Set(draft[c.key].map((i) => i.id))
+        for (const gone of saved[c.key].filter((i) => !kept.has(i.id))) await remove('dropdown_items', { id: gone.id })
         for (const [index, item] of draft[c.key].entries()) {
           const old = before.get(item.id)
-          if (!old) await insert('dropdown_items', { list_key: c.key, label: item.label, active: item.active, sort_order: index + 1 })
-          else await update('dropdown_items', { id: item.id }, { active: item.active, sort_order: index + 1 })
+          const extra = { ...(c.key === 'documentTypes' ? { sections: item.sections ?? ALL_SECTIONS } : {}), ...(c.key === 'companyTypes' ? { layout: item.layout } : {}) }
+          if (!old) await insert('dropdown_items', { list_key: c.key, label: item.label, active: item.active, sort_order: index + 1, ...extra })
+          else await update('dropdown_items', { id: item.id }, { active: item.active, sort_order: index + 1, ...extra })
         }
       }
       await reload()
@@ -106,11 +139,14 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
   }
   const discard = () => {
     setDraft(null)
+    setNewLayout('')
     setNewLabel('')
+    setNewLayout('')
     setAddError('')
   }
 
-  const activeCount = items.filter((i) => i.active).length
+  const onIn = (i: DropdownItem) => (perSection ? (i.sections ?? ALL_SECTIONS).includes(section as DocSection) : i.active)
+  const activeCount = items.filter(onIn).length
 
   return (
     <>
@@ -142,7 +178,7 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
                 <li key={c.key}>
                   <button
                     type="button"
-                    onClick={() => { setSelected(c.key); setNewLabel(''); setAddError('') }}
+                    onClick={() => { setSelected(c.key); setNewLabel(''); setNewLayout(''); setAddError('') }}
                     aria-current={current}
                     className={cn('flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-silver-50', current && 'bg-sapphire-50 shadow-[inset_3px_0_0_0_#ed7333]')}
                   >
@@ -166,6 +202,19 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
             action={canEdit ? <Button variant="outline" size="sm" icon={<ArrowDownAZ className="h-4 w-4" />} onClick={sortAZ} disabled={items.length < 2}>Sort A–Z</Button> : undefined}
           />
 
+          {selected === 'documentTypes' ? (
+            <div className="mt-4" role="tablist" aria-label="Show document types for">
+              <p className="mb-1.5 text-xs font-semibold text-silver-600">Show document types for</p>
+              <div className="flex flex-wrap gap-1.5">
+                {[{ key: 'all' as const, label: 'All sections' }, ...SECTIONS].map((s) => (
+                  <button key={s.key} type="button" role="tab" aria-selected={section === s.key} onClick={() => setSection(s.key)}
+                    className={cn('rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset transition-colors', section === s.key ? 'bg-navy-900 text-white ring-navy-900' : 'bg-white text-navy-800 ring-silver-300 hover:bg-silver-50')}>{s.label}</button>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-silver-600">{perSection ? `The switch turns a document type on or off for ${SECTIONS.find((s) => s.key === section)?.label}.` : 'Choose a section to switch document types on or off for just that section. Here the switch turns a type off everywhere.'}</p>
+            </div>
+          ) : null}
+
           {canEdit ? (
             <form
               className="mt-4 flex flex-wrap items-start gap-2"
@@ -181,6 +230,19 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
                   onChange={(e) => { setNewLabel(e.target.value); setAddError('') }}
                 />
               </Field>
+              {selected === 'companyTypes' ? (
+                <fieldset className="order-last w-full rounded-xl bg-silver-50 p-3 ring-1 ring-silver-200">
+                  <legend className="px-1 text-xs font-semibold text-navy-900">Which layout should this company type follow?</legend>
+                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                    {LAYOUTS.map((l) => (
+                      <label key={l.key} className={cn('flex cursor-pointer items-start gap-2 rounded-lg bg-white p-2.5 ring-1 ring-inset', newLayout === l.key ? 'ring-2 ring-sapphire-500' : 'ring-silver-300')}>
+                        <input type="radio" name="company-layout" className="mt-1" checked={newLayout === l.key} onChange={() => { setNewLayout(l.key); setAddError('') }} />
+                        <span><span className="block text-sm font-semibold text-navy-900">{l.label}</span><span className="block text-xs text-silver-600">{l.hint}</span></span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
               <Button type="submit" icon={<Plus className="h-4 w-4" />} className="h-9">Add Item</Button>
             </form>
           ) : null}
@@ -197,7 +259,20 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
               return (
                 <li key={item.id} className={cn('flex items-center gap-3 px-3 py-2.5', !item.active && 'bg-silver-50/70')}>
                   <span className="tnum w-6 shrink-0 text-right text-xs font-semibold text-silver-500">{index + 1}</span>
-                  <span className={cn('min-w-0 flex-1 truncate text-sm font-medium', item.active ? 'text-navy-900' : 'text-silver-600')}>{item.label}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn('block truncate text-sm font-medium', item.active ? 'text-navy-900' : 'text-silver-600')}>{item.label}</span>
+                    {selected === 'documentTypes' && !perSection ? (
+                      <span className="block truncate text-xs text-silver-600">{(item.sections ?? ALL_SECTIONS).length === ALL_SECTIONS.length ? 'All sections' : (item.sections ?? []).map((s) => SECTIONS.find((x) => x.key === s)?.label).join(' · ') || 'No section'}</span>
+                    ) : null}
+                  </span>
+                  {selected === 'companyTypes' ? (
+                    canEdit && !STANDARD_TYPES.includes(item.label) ? (
+                      <select aria-label={`Layout for ${item.label}`} value={item.layout ?? ''} onChange={(e) => setLayout(item.id, e.target.value as CompanyLayout)} className="max-w-60 shrink-0 rounded-md border border-silver-300 bg-white px-2 py-1 text-xs">
+                        {!item.layout ? <option value="">Choose layout…</option> : null}
+                        {LAYOUTS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
+                      </select>
+                    ) : <Badge tone="silver">{layoutName(item.layout)}</Badge>
+                  ) : null}
                   {isNew ? <Badge tone="info">New</Badge> : null}
                   {canEdit && !item.active ? <Badge tone="neutral">Inactive</Badge> : null}
                   {canEdit ? (
@@ -206,19 +281,19 @@ function DropdownView({ rows, reload, canEdit }: { rows: Row[]; reload: () => Pr
                         <button type="button" aria-label={`Move ${item.label} up`} disabled={index === 0} onClick={() => move(index, -1)} className="rounded-md p-1.5 text-silver-600 hover:bg-silver-100 hover:text-navy-900 disabled:opacity-30 disabled:hover:bg-transparent"><ArrowUp className="h-4 w-4" /></button>
                         <button type="button" aria-label={`Move ${item.label} down`} disabled={index === items.length - 1} onClick={() => move(index, 1)} className="rounded-md p-1.5 text-silver-600 hover:bg-silver-100 hover:text-navy-900 disabled:opacity-30 disabled:hover:bg-transparent"><ArrowDown className="h-4 w-4" /></button>
                       </div>
-                      <Switch checked={item.active} onChange={(v) => toggle(item.id, v)} label={`${item.label} active`} />
-                      {isNew ? (
-                        <button type="button" aria-label={`Remove ${item.label}`} onClick={() => removeUnsaved(item.id)} className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+                      <Switch checked={onIn(item)} onChange={(v) => toggle(item.id, v)} label={perSection ? `${item.label} on for ${SECTIONS.find((s) => s.key === section)?.label}` : `${item.label} active`} />
+                      {removable(item) ? (
+                        <button type="button" aria-label={`Remove ${item.label}`} title={`Remove ${item.label}`} onClick={() => (isNew ? removeUnsaved(item.id) : removeItem(item))} className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
                       ) : <span className="w-7 shrink-0" aria-hidden="true" />}
                     </>
                   ) : (
-                    <Badge tone={item.active ? 'success' : 'neutral'} dot>{item.active ? 'Active' : 'Inactive'}</Badge>
+                    <Badge tone={onIn(item) ? 'success' : 'neutral'} dot>{onIn(item) ? 'Active' : 'Inactive'}</Badge>
                   )}
                 </li>
               )
             })}
           </ul>
-          {canEdit ? <p className="mt-3 text-xs text-silver-600">Saved items can't be deleted, only switched off, so records that already use them keep their value.</p> : null}
+          {canEdit ? <p className="mt-3 text-xs text-silver-600">Use the trash icon to remove an entry; it is deleted when you press Save. Records that already use it keep their value. To hide a document type from one section only, pick the section above and switch it off.</p> : null}
         </Card>
       </div>
     </>

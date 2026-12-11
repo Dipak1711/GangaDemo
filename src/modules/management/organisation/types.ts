@@ -9,6 +9,12 @@ export interface DepartmentSummary {
   id: string
   code: string
   name: string
+  /** The main department, for a sub-department. */
+  parent_id: string | null
+  /** 0 for a main department, 1 for a sub-department. */
+  depth: 0 | 1
+  parentName: string
+  branchIds: string[]
   headName: string
   branchNames: string[]
   employeeCount: number
@@ -16,6 +22,7 @@ export interface DepartmentSummary {
 }
 
 export interface Overview {
+  branches: Array<[string, string]>
   branchCount: number
   employeeCount: number
   publishedCount: number
