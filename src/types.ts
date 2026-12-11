@@ -148,7 +148,7 @@ export interface Designation {
 
 export type DropdownKey = 'documentTypes' | 'companyTypes' | 'departments' | 'designations' | 'salutations' | 'customerTypes' | 'leadSources' | 'lostReasons' | 'contactMethods' | 'dealerCategories' | 'tenderTypes' | 'sectors' | 'mainDepartments'
 /** Places a document type can be offered. */
-export type DocSection = 'owner' | 'company' | 'branch' | 'department' | 'sales'
+export type DocSection = 'owner' | 'company' | 'branch' | 'department' | 'sales' | 'hr'
 /** How a company type lays out its owners: one owner with no split, or several partners/directors with percentages. */
 export type CompanyLayout = 'single_owner' | 'multi_partner'
 export interface DropdownItem {

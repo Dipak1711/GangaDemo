@@ -43,7 +43,7 @@ async function openVersion(version: Row, action: 'view' | 'download') {
 }
 
 /** The Drop-down Lists section a document belongs to, by what it is attached to. Other kinds see every document type. */
-const SECTION_OF: Record<string, string> = { company: 'company', branch: 'branch', customer: 'sales', dealer: 'sales', tender: 'sales', order: 'sales', quotation: 'sales' }
+const SECTION_OF: Record<string, string> = { company: 'company', branch: 'branch', customer: 'sales', dealer: 'sales', tender: 'sales', order: 'sales', quotation: 'sales', employee: 'hr', hr_candidate: 'hr' }
 
 function useDocumentFields(companyId: string, entityType?: string): FieldDef[] {
   const section = entityType ? SECTION_OF[entityType] : undefined

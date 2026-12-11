@@ -1,0 +1,11 @@
+/** Department G screens, by area. The menu and routes are in nav.tsx. */
+export { HrDashboardPage, HrReportsPage } from './dashboard'
+export { MyProfilePage, MyAttendancePage, MyLeavePage, MyRequestsPage, MyPayslipsPage, MyTrainingPage, MyAppraisalPage, MyTeamPage } from './my'
+export { HrEmployeesPage, HrDocumentsPage, TeamsPage } from './employees'
+export { RequestsPage, OpeningsPage, CandidatesPage, InterviewsPage } from './recruitment'
+export { OnboardingPage, ExitsPage } from './lifecycle'
+export { AttendanceRegisterPage, AttendanceMonthPage, CorrectionsPage, OvertimePage, ShiftsPage, ShiftAssignmentsPage } from './attendance'
+export { LeaveApplicationsPage, LeaveBalancesPage, LeaveCalendarPage, LeaveTypesPage, HolidaysPage } from './leave'
+export { PayrollRunsPage, SalaryStructuresPage } from './payroll'
+export { TrainingPage, SkillsPage, SkillMatrixPage, CyclesPage, AppraisalsPage } from './training'
+export { HrPoliciesPage, HelpdeskPage } from './policies'
