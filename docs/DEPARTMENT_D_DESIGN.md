@@ -1,6 +1,6 @@
 # Department D: Purchase, Supply Chain and Warehouse
 
-Person 1. Migrations `supabase/migrations/p1_d_NN_*.sql` (run files `supabase/run_p1_d_NN.sql`). All eight are live. Screens are in `src/modules/purchase/`.
+Person 1. Migrations `supabase/migrations/p1_d_NN_*.sql` (run files `supabase/run_p1_d_NN.sql`). All nine are live. Screens are in `src/modules/purchase/`.
 
 ## Migrations, what each reuses and what it adds
 
@@ -14,6 +14,7 @@ Person 1. Migrations `supabase/migrations/p1_d_NN_*.sql` (run files `supabase/ru
 | p1_d_06 invoices, returns | orders, receipts, vendors, currencies, tolerances | `purchase_invoices` + lines (three-way match), `supplier_returns` + lines (returns, claims, replacements) |
 | p1_d_07 planning, reports | all of the above | functions only: planning, requisitions from production and sales orders, dashboard counts, vendor performance, spend, movement summary, feeding Department A targets; 3 new data-source rows |
 | p1_d_08 pages | `app_pages`, `page_permissions` | the Access control pages and one lookup for the receiving screen |
+| p1_d_09 unit conversion | `unit_conversions`, `items.unit_id` | two helper functions; receipts, inspection, order progress, invoice matching and planning convert between the order unit and the item's own unit |
 
 New tables: 25. No existing table was renamed, restructured or emptied. Existing objects changed in a purely additive way:
 `app_settings` (4 columns), the allowed values of `documents.entity_type` and `dropdown_items.list_key` (values added, none removed), 4 `mgmt_data_sources` rows marked connected, and **two triggers on Department C tables** (`prod_material_movements`, `prod_outputs`) that write their stock to the ledger. Person 2 should know about those two triggers.
@@ -44,10 +45,13 @@ Row security on every table. Confidential: vendor quotations and negotiated pric
 
 `supabase/demo/05_purchase_warehouse.sql` (needs demo 01). `demo/clear_all.sql` removes every demo set.
 
+## Units
+
+Stock is held in the item's own unit. Requisitions, quotations, orders and receipts may use another unit that has a conversion under Master data, Unit conversions (a conversion saved either way round works). A line in a unit that cannot be converted is refused when it is saved. Stock documents (issue, return, transfer, adjustment, audit) use the item's own unit.
+
 ## Not done or needs attention
 
-- Vendor-supplied prices are entered by hand from the supplier's quotation; there is no vendor portal or e-mail of the RFQ.
-- One unit per item: quantities are in the item's own unit; unit conversion between purchase and stock units is not applied.
+- Items still open are listed with their plans in `docs/DEPARTMENT_D_DEFERRED.md`.
 - Stock cost is a weighted average of receipts at a cost; there is no FIFO layer or landed-cost allocation of freight.
 - Batch is recorded and reported, but availability checks are per item, warehouse and stock bucket, not per batch.
 - Serial-number tracking of purchased items is not built (finished goods are tracked by Department C).
