@@ -11,14 +11,14 @@ import { label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { Bars, Card, Kpi, Ring, Segments, SERIES, Trend } from './Charts'
 import { money } from './quotations'
 
-const MANY = 5000
-const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
-const yearStart = () => { const n = new Date(); return `${n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1}-04-01` }
+export const MANY = 5000
+export const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+export const yearStart = () => { const n = new Date(); return `${n.getMonth() >= 3 ? n.getFullYear() : n.getFullYear() - 1}-04-01` }
 const within = (value: string | null | undefined, from: string, to: string) => Boolean(value) && value!.slice(0, 10) >= from && value!.slice(0, 10) <= to
-const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—')
+export const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)}%` : '—')
 const LIVE_ORDER = ['confirmed', 'amending', 'in_progress', 'delivered', 'closed']
 
-function Period({ from, to, set }: { from: string; to: string; set: (from: string, to: string) => void }) {
+export function Period({ from, to, set }: { from: string; to: string; set: (from: string, to: string) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="text-silver-600">From</span><Input type="date" className="w-40" aria-label="From" value={from} max={to} onChange={(e) => e.target.value && set(e.target.value, to)} />
@@ -50,8 +50,8 @@ async function loadAll(companyId: string, from: string, to: string, can: (k: str
 }
 type Data = Awaited<ReturnType<typeof loadAll>>
 
-const sum = (rows: Row[], key: string) => rows.reduce((s, r) => s + Number(r[key] ?? 0), 0)
-const grouped = (rows: Row[], key: string) => { const m = new Map<string, Row[]>(); for (const r of rows) { const k = r[key] ?? ''; m.set(k, [...(m.get(k) ?? []), r]) } return m }
+export const sum = (rows: Row[], key: string) => rows.reduce((s, r) => s + Number(r[key] ?? 0), 0)
+export const grouped = (rows: Row[], key: string) => { const m = new Map<string, Row[]>(); for (const r of rows) { const k = r[key] ?? ''; m.set(k, [...(m.get(k) ?? []), r]) } return m }
 const orderValue = (d: Data, id: string) => Number(d.orderTotals.find((t) => t.order_id === id)?.total ?? 0)
 const quoteValue = (d: Data, id: string) => Number(d.quoteTotals.find((t) => t.quotation_id === id)?.total ?? 0)
 
@@ -59,7 +59,7 @@ function Tile({ text, value, sub }: { text: string; value: string | number; sub?
   return <div className="rounded-lg border border-silver-200 bg-white px-4 py-3"><p className="text-xs text-silver-600">{text}</p><p className="text-xl font-bold text-navy-900">{value}</p>{sub ? <p className="text-xs text-silver-600">{sub}</p> : null}</div>
 }
 
-function Table({ title, columns, rows, empty = 'No records in this period.' }: { title: string; columns: string[]; rows: Array<Array<string | number>>; empty?: string }) {
+export function Table({ title, columns, rows, empty = 'No records in this period.' }: { title: string; columns: string[]; rows: Array<Array<string | number>>; empty?: string }) {
   const csv = () => {
     const quote = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
     const blob = new Blob([[columns, ...rows].map((r) => r.map(quote).join(',')).join('\r\n')], { type: 'text/csv' })

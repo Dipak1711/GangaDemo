@@ -38,6 +38,8 @@ export interface ChildDef {
   noEdit?: boolean
   noRemove?: boolean
   order?: string
+  /** Shown only to people who hold this permission (for confidential details such as bank accounts). */
+  need?: string
 }
 
 export interface ResourceDef {
@@ -243,7 +245,7 @@ function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; recor
       {def.similar && editable ? <SimilarPanel def={def} draft={draft} record={record} /> : null}
       {record ? (
         <>
-          {def.children?.map((child) => <ChildList key={child.table} def={child} parent={record} editable={editable} />)}
+          {def.children?.filter((child) => !child.need || holds(child.need)).map((child) => <ChildList key={child.table} def={child} parent={record} editable={editable} />)}
           {Extra ? <Extra record={record} reload={async () => { const fresh = (await list(def.table, { id: record.id }))[0]; if (fresh) await onSaved(fresh) }} /> : null}
         </>
       ) : null}
