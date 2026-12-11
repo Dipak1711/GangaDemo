@@ -7,6 +7,9 @@ begin
   delete from public.mgmt_target_updates where target_id in (select t.id from public.mgmt_targets t join public.mgmt_goals g on g.id = t.goal_id where g.title like '%[Demo]');
   alter table public.mgmt_target_updates enable trigger zz_append_only;
   delete from public.mgmt_targets where goal_id in (select id from public.mgmt_goals where title like '%[Demo]');
+  alter table public.mgmt_approval_events disable trigger zz_append_only;
+  delete from public.mgmt_approval_events where entity_id in (select id from public.mgmt_goals where title like '%[Demo]');
+  alter table public.mgmt_approval_events enable trigger zz_append_only;
   delete from public.mgmt_goals where title like '%[Demo]';
   delete from public.crm_activities where customer_id = any (cu) or lead_id in (select id from public.leads where name like '%[Demo]%') or enquiry_id in (select id from public.enquiries where customer_id = any (cu))
     or order_id in (select id from public.sales_orders where customer_id = any (cu)) or quotation_id in (select id from public.sales_quotations where customer_id = any (cu))
@@ -27,6 +30,7 @@ begin
   delete from public.marketing_campaigns where name like '%[Demo]';
   delete from public.customer_accounts where customer_id = any (cu);
   delete from public.customer_contacts where customer_id = any (cu);
+  delete from public.customer_addresses where customer_id = any (cu);
   delete from public.customers where id = any (cu);
   delete from public.items where name like '%[Demo]';
   delete from public.units where name like '%[Demo]';
