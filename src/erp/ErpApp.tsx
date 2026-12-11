@@ -1,7 +1,7 @@
 /** The Supabase version of the app: sign-in, layout, dashboard and pages. */
 import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3, Handshake, UsersRound, Globe, Store, LifeBuoy } from 'lucide-react'
+import { Activity, Bell, ClipboardCheck, FileText, KeyRound, LayoutDashboard, ListTodo, LogOut, Menu, Settings2, UserCog, Boxes, Building2, LayoutGrid, PanelLeft, ShieldCheck, Briefcase, ClipboardList, Megaphone, Network, Compass, Target, Flag, Crosshair, Gauge, CalendarClock, Gavel, ShieldAlert, AlertTriangle, Landmark, BarChart3, Handshake, UsersRound, Globe, Store, LifeBuoy, Factory } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
@@ -12,6 +12,8 @@ import { SignIn } from '@/erp/SignIn'
 import { SessionProvider, useSession } from '@/erp/session'
 import { formatDay, formatWhen, label, Loading, Panel, useAction, useLoad } from '@/erp/ui'
 import { ResourcePage } from '@/erp/resource'
+import { MY_PAGES, MyCalendarPage, MyTodayPage, PersonalRemindersProvider, PersonalTools, usePersonalReminders } from '@/erp/personal'
+import { MyNotePage, usePersonalNotes } from '@/erp/notes'
 import { CRM_CUSTOMERS } from '@/modules/sales/customers'
 import { CRM_LEADS } from '@/modules/sales/leads'
 import { CRM_ENQUIRIES } from '@/modules/sales/enquiries'
@@ -32,6 +34,7 @@ import { DocumentsPage } from '@/erp/documents'
 import { ApprovalsPage, NotificationsPage, TasksPage } from '@/erp/work'
 import { AccessPage, ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/erp/admin'
 import { SectionTabs, type SectionTab } from '@/erp/SectionTabs'
+import { productionNav, productionRoutes } from '@/modules/production/nav'
 import { Sidebar, type NavGroup, type NavEntry } from '@/erp/Sidebar'
 import { cn } from '@/lib/utils'
 
@@ -129,6 +132,9 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
 
 function Dashboard() {
   const { company, userId, name, can } = useSession()
+  // Personal calendar, due banner and note: the user's own, whatever company is open.
+  const reminders = usePersonalReminders()
+  const notes = usePersonalNotes(userId)
   const { data, error } = useLoad(async () => {
     const soon = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
     const [tasks, waiting, notifications, documents, activity] = await Promise.all([
@@ -170,6 +176,7 @@ function Dashboard() {
         {stat('Unread notifications', data.notifications.length, '/notifications')}
         {stat('Documents expiring in 30 days', data.expiring.length, '/documents')}
       </div>
+      <PersonalTools reminders={reminders} notes={notes} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="My tasks">{rows(data.tasks.slice(0, 8).map((t) => ({ key: t.id, to: `/tasks?id=${t.id}`, title: t.title, side: t.due_date ? formatDay(t.due_date) : label(t.status) })), 'No open tasks.')}</Panel>
         <Panel title="Pending approvals">{rows(data.waiting.slice(0, 8).map((r) => ({ key: r.id, to: `/approvals?id=${r.id}`, title: r.title, side: r.requested_by_name })), 'Nothing waiting.')}</Panel>
@@ -259,8 +266,9 @@ function Shell() {
   const salesSection = (path: string, element: ReactNode) => <SectionTabs tabs={SALES_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/sales/${path}`))!.tabs}>{element}</SectionTabs>
   const section = (path: string, element: ReactNode) => <SectionTabs tabs={MGMT_SECTIONS.find((x) => x.tabs.some((t) => t.to === `/management/${path}`))!.tabs}>{element}</SectionTabs>
   const nav: NavGroup[] = [
+    { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
     { title: 'Main Menu', icon: LayoutGrid, open: true, entries: [
-      { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true },
+      { to: '/', text: 'Dashboard', icon: LayoutDashboard, show: true, also: Object.values(MY_PAGES) },
       { to: '/tasks', text: 'Tasks', icon: ListTodo, show: true },
       { to: '/approvals', text: 'Approvals', icon: ClipboardCheck, show: true },
       { to: '/notifications', text: 'Notifications', icon: Bell, show: true },
@@ -268,7 +276,7 @@ function Shell() {
     ] },
     { title: 'Management', icon: Briefcase, entries: MGMT_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
     { title: 'Sales & Marketing', icon: Handshake, entries: SALES_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
-    { title: 'Company Profile', icon: Building2, open: true, entries: group('Organisation') },
+    { title: 'Engineering & Production', icon: Factory, entries: productionNav(can) },
     { title: 'Master Data', icon: Boxes, entries: group('Master data') },
     { title: 'Admin / Security', icon: ShieldCheck, entries: [
       { to: '/users', text: 'Users & access', icon: UserCog, show: isAdmin },
@@ -302,6 +310,8 @@ function Shell() {
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => void session.signOut()}><LogOut className="h-4 w-4" /></Button>
           </div>
         </header>
+        {/* The personal reminders live for the whole session, so the "It is time" alert rings on any page. */}
+        <PersonalRemindersProvider userId={session.userId}>
         <main className="flex-1 px-4 py-4 lg:px-6 lg:py-5">
           <div key={`${location.pathname}:${company?.id}`} className="mx-auto flex w-full max-w-[1500px] flex-col gap-4">
             <ErrorBoundary resetKey={location.pathname}>
@@ -311,6 +321,9 @@ function Shell() {
                 ) : (
                   <Routes>
                     <Route path="/" element={<Dashboard />} />
+                    <Route path={MY_PAGES.calendar} element={<MyCalendarPage />} />
+                    <Route path={MY_PAGES.today} element={<MyTodayPage />} />
+                    <Route path={MY_PAGES.note} element={<MyNotePage />} />
                     <Route path="/tasks" element={<TasksPage />} />
                     <Route path="/approvals" element={<ApprovalsPage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
@@ -354,6 +367,7 @@ function Shell() {
                     {can('crm.lead.read') ? <Route path="/sales/leads" element={salesSection('leads', <ResourcePage key="sales-leads" def={CRM_LEADS} />)} /> : null}
                     {can('crm.enquiry.read') ? <Route path="/sales/enquiries" element={salesSection('enquiries', <ResourcePage key="sales-enquiries" def={CRM_ENQUIRIES} />)} /> : null}
                     {can('crm.activity.manage') ? <Route path="/sales/follow-ups" element={salesSection('follow-ups', <FollowUpsPage />)} /> : null}
+                    {productionRoutes(can)}
                     {RESOURCES.some((r) => r.key === 'companies' && allowed(r.view, r.shared)) ? <Route path="/companies" element={<ProfilePage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'branches' && allowed(r.view, r.shared)) ? <Route path="/branches" element={<BranchesPage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'departments' && allowed(r.view, r.shared)) ? <Route path="/departments" element={<DepartmentsPage />} /> : null}
@@ -372,6 +386,7 @@ function Shell() {
             </ErrorBoundary>
           </div>
         </main>
+        </PersonalRemindersProvider>
       </div>
       {changing ? <PasswordDialog onClose={() => setChanging(false)} /> : null}
     </div>

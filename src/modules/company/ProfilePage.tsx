@@ -1,5 +1,5 @@
 /** My Profile on Supabase. The look is the old My Profile page; only the data moved. */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowLeftRight, Building2, Download, Eye, FileText, Globe, MapPin, Pencil, Phone, Plus, Save, ShieldCheck, Store, Trash2, UserRound, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -10,7 +10,7 @@ import { FormSection } from '@/components/ui/FormSection'
 import { EmptyState, PageHeader, SearchInput } from '@/components/ui/Layout'
 import { FormActions } from '@/components/common/FormActions'
 import { CascadingAddressFields, GrowingTextarea, readAddress, validateAddress, writeAddress, type AddressErrors, type AddressKeyMap, type AddressPart, type AddressValue } from '@/components/common/CascadingAddressFields'
-import { DEFAULT_REGISTRATIONS, designationsFor, hasProfitLoss, isSingleOwner, ownerRole, shareLabel } from '@/lib/company'
+import { DEFAULT_REGISTRATIONS, designationsFor, isMultiOwner, isSingleOwner, OWNER_SHARES, ownerRole, type OwnerShareKey } from '@/lib/company'
 import { cn, revealPageError } from '@/lib/utils'
 import { DocumentManagerWithHistory } from '@/components/common/DocumentManagerWithHistory'
 import { DownloadProfileDialog } from '@/components/common/DownloadProfileDialog'
@@ -25,6 +25,50 @@ import { blankContact, blankOwner, blankProfile, blankSocial, FIXED_SOCIAL, prof
 
 const ADDRESS: AddressKeyMap = { country: 'country', state: 'state', district: 'district', taluka: 'taluka', city: 'city', pincode: 'pin', line1: 'address1', line2: 'address2' }
 const ADDRESS_REQUIRED: AddressPart[] = ['country', 'state', 'city']
+/** An owner, partner or director's own address: country, state, city, pincode and one address line. */
+const OWNER_ADDRESS: AddressKeyMap = { country: 'country', state: 'state', city: 'city', pincode: 'pin', line1: 'address1' }
+const OWNER_ADDRESS_HIDE: AddressPart[] = ['district', 'taluka', 'line2']
+const OTHER_SECTOR = '__other__'
+
+const pctOf = (v: number | undefined) => (v === undefined || Number.isNaN(v) ? 0 : v)
+const round2 = (n: number) => Math.round(n * 100) / 100
+/** Sum of one percentage across the owners, leaving out one of them when `except` is given. */
+const sharesTotal = (owners: Owner[], key: OwnerShareKey, except = -1) => round2(owners.reduce((sum, o, j) => (j === except ? sum : sum + pctOf(o[key])), 0))
+
+/** One drop-down per sector. A sector already picked in another row is not offered again; "Other" lets a new name be typed. */
+function SectorsField({ value, onChange, options, error }: { value: string[]; onChange: (next: string[]) => void; options: string[]; error?: string }) {
+  const [typing, setTyping] = useState<boolean[]>(() => value.map((v) => Boolean(v) && !options.includes(v)))
+  const flags = value.map((_, i) => typing[i] ?? false)
+  const set = (i: number, v: string) => onChange(value.map((s, j) => (j === i ? v : s)))
+  const mark = (i: number, on: boolean) => setTyping(value.map((_, j) => (j === i ? on : flags[j])))
+  const taken = (i: number) => new Set(value.filter((_, j) => j !== i).map((s) => s.trim().toLowerCase()).filter(Boolean))
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
+      <div className="flex items-center justify-between gap-2">
+        <label className="text-[13px] font-semibold text-silver-700">Sector</label>
+        <button type="button" onClick={() => { setTyping([...flags, false]); onChange([...value, '']) }} className="text-[11.5px] font-semibold text-sapphire-700 hover:underline">+ Add sector</button>
+      </div>
+      {value.map((v, i) => {
+        const left = options.filter((o) => !taken(i).has(o.toLowerCase()))
+        const custom = flags[i]
+        return (
+          <div key={i} className="flex items-start gap-1.5">
+            <div className={cn('grid min-w-0 flex-1 gap-1.5', custom && 'sm:grid-cols-2')}>
+              <Select aria-label={`Sector ${i + 1}`} value={custom ? OTHER_SECTOR : v} onChange={(e) => { if (e.target.value === OTHER_SECTOR) { mark(i, true); set(i, '') } else { mark(i, false); set(i, e.target.value) } }}>
+                <option value="">Choose the sector…</option>
+                {(!custom && v && !left.includes(v) ? [...left, v] : left).map((s) => <option key={s} value={s}>{s}</option>)}
+                <option value={OTHER_SECTOR}>Other (type a name)…</option>
+              </Select>
+              {custom ? <Input aria-label={`Sector ${i + 1} name`} autoFocus value={v} placeholder="Type the sector name" onChange={(e) => set(i, e.target.value)} /> : null}
+            </div>
+            {value.length > 1 ? <Button type="button" size="icon" variant="ghost" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} aria-label={`Remove sector ${i + 1}`} onClick={() => { setTyping(flags.filter((_, j) => j !== i)); onChange(value.filter((_, j) => j !== i)) }} /> : null}
+          </div>
+        )
+      })}
+      {error ? <p className="field-error text-xs font-medium text-rose-700">{error}</p> : null}
+    </div>
+  )
+}
 const SOCIAL_FIELDS: Array<{ key: (typeof FIXED_SOCIAL)[number] | 'website'; label: string; placeholder: string }> = [
   { key: 'website', label: 'Website', placeholder: 'www.example.com' },
   { key: 'Facebook', label: 'Facebook', placeholder: 'facebook.com/yourpage' },
@@ -49,22 +93,27 @@ function validate(c: Profile, papers: Papers): Record<string, string> {
   }
   if (!c.name.trim()) e.name = 'Company name is required.'
   if (!c.companyType) e.companyType = 'Choose the company type.'
+  const named = c.sectors.map((s) => s.trim().toLowerCase()).filter(Boolean)
+  if (new Set(named).size !== named.length) e.sectors = 'A sector is listed twice. Each sector can be added once.'
+  const brands = [c.brand, ...c.extraBrands].map((b) => b.trim().toLowerCase()).filter(Boolean)
+  if (new Set(brands).size !== brands.length) e.brand = 'A brand name is listed twice.'
   const owners = isSingleOwner(c.companyType) ? c.owners.slice(0, 1) : c.owners
   if (!owners.length) e.owners = 'Add at least one owner.'
   owners.forEach((o, i) => {
     if (!o.name.trim()) e[`owners.${i}.name`] = 'Name is required.'
-    if (o.share !== undefined && (Number.isNaN(o.share) || o.share < 0 || o.share > 100)) e[`owners.${i}.share`] = 'Between 0 and 100.'
     if (o.mobile.trim() && !phoneOk(o.mobile)) e[`owners.${i}.mobile`] = 'Enter a 10-digit mobile number.'
     if (o.email.trim() && !EMAIL.test(o.email.trim())) e[`owners.${i}.email`] = 'Enter a valid email address.'
+    for (const [part, msg] of Object.entries(validateAddress(readAddress(o as unknown as Record<string, unknown>, OWNER_ADDRESS)))) e[`owners.${i}.addr.${part}`] = msg as string
   })
-  const total = owners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0)
-  if (shareLabel(c.companyType) && total > 100.0001) e.owners = `Shares add up to ${total}% — they can't be more than 100%.`
-  if (hasProfitLoss(c.companyType)) {
-    for (const [key, word] of [['profit', 'Profit'], ['loss', 'Loss']] as const) {
-      owners.forEach((o, i) => { const v = o[key]; if (v !== undefined && (Number.isNaN(v) || v < 0 || v > 100)) e[`owners.${i}.${key}`] = 'Between 0 and 100.' })
-      const t = owners.reduce((sum, o) => sum + (o[key] || 0), 0)
-      if (t > 100.0001) e.owners ??= `${word} percentages add up to ${t}% — they can't be more than 100%.`
-    }
+  if (isMultiOwner(c.companyType)) {
+    owners.forEach((o, i) => {
+      for (const { key } of OWNER_SHARES) {
+        const v = o[key]
+        if (v !== undefined && (Number.isNaN(v) || v < 0 || v > 100)) e[`owners.${i}.${key}`] = 'Between 0 and 100.'
+      }
+    })
+    const wrong = OWNER_SHARES.map((s) => ({ ...s, sum: sharesTotal(owners, s.key) })).filter((s) => s.sum !== 100)
+    if (wrong.length) e.owners = `${wrong.map((s) => `${s.total} is ${s.sum}%`).join(', ')}. Each of Shareholding / Ownership, Profit / Loss and Working must add up to exactly 100%.`
   }
   if (!c.contacts.length) e.contacts = 'Add at least one contact.'
   c.contacts.forEach((ct, i) => {
@@ -216,10 +265,12 @@ const emptyPapers = (): Papers => ({
 })
 
 function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onBack, onSave, onSwitch }: {
-  base: Profile; basePapers: Papers; choices: { companyTypes: string[]; salutations: string[]; departments: string[] }; isNew: boolean; canEdit: boolean
+  base: Profile; basePapers: Papers; choices: { companyTypes: string[]; salutations: string[]; sectors: string[]; departments: string[] }; isNew: boolean; canEdit: boolean
   activeId: string | undefined; busy: boolean; onBack: () => void; onSave: (form: Profile, papers: Papers) => Promise<void>; onSwitch: () => void
 }) {
   const [form, setForm] = useState<Profile>(base)
+  // Codes handed out on this form for a company not saved yet; with the codes already on the form, none repeats.
+  const issuedCodes = useRef<Set<string>>(new Set())
   const [papers, setPapers] = useState<Papers>(basePapers)
   const [pendingDocs, setPendingDocs] = useState(false)
   const [pendingRegs, setPendingRegs] = useState(false)
@@ -238,10 +289,23 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
   const single = isSingleOwner(form.companyType)
   const role = ownerRole(form.companyType)
   const shownOwners = single ? owners.slice(0, 1) : owners
-  const shareText = shareLabel(form.companyType)
-  const profitLoss = hasProfitLoss(form.companyType)
+  const multi = isMultiOwner(form.companyType)
+  const totals = OWNER_SHARES.map((s) => ({ ...s, sum: sharesTotal(shownOwners, s.key) }))
+  /** Every percentage already adds up to 100%, so nobody more can be added. */
+  const allFull = multi && totals.every((t) => t.sum === 100)
+  /** A percentage is locked at 0% on a card when the other cards already make up 100% of it. */
+  const lockedShare = (i: number, key: OwnerShareKey) => sharesTotal(shownOwners, key, i) >= 100 && !(pctOf(shownOwners[i]?.[key]) > 0)
+  /** Choosing a multi-owner type starts with two cards; a proprietorship keeps one. */
+  const changeType = (next: string) => {
+    setForm((f) => {
+      const want = isMultiOwner(next) ? 2 : 1
+      const list = [...f.owners]
+      while (list.length < want) list.push(blankOwner(list, next))
+      return { ...f, companyType: next, owners: list.map((o) => (o.id.startsWith('new-') ? { ...o, code: o.code.replace(/^[A-Z]+-/, next === 'Private Limited' ? 'DIR-' : isMultiOwner(next) ? 'PRT-' : 'OWN-') } : o)) }
+    })
+    clear('companyType', 'owners')
+  }
   const taglines = form.extraTaglines
-  const totalShare = Math.round(shownOwners.reduce((sum, o) => sum + (o.share && !Number.isNaN(o.share) ? o.share : 0), 0) * 100) / 100
   const setOwner = (i: number, patch: Partial<Owner>) => { setField('owners', owners.map((o, j) => (j === i ? { ...o, ...patch } : o))); clear(`owners.${i}`, 'owners') }
   const setContact = (i: number, patch: Partial<Contact>) => { setField('contacts', contacts.map((c, j) => (j === i ? { ...c, ...patch } : c))); clear(`contacts.${i}`, 'contacts') }
   const setSocial = (i: number, patch: Partial<Social>) => { setField('socialLinks', socialLinks.map((s, j) => (j === i ? { ...s, ...patch } : s))); clear(`social.${i}`) }
@@ -272,6 +336,15 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
   }
   const discard = () => { setForm(base); setPapers(basePapers); setErrors({}); setAddressErrors({}) }
   const regErrors = Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith('reg.')).map(([k, v]) => [k.slice(4), v]))
+  const localCode = () => {
+    const onForm = [...papers.registrations, ...papers.documents, ...Object.values(papers.ownerDocuments).flat()].map((d) => (d.code ?? '').trim().toUpperCase())
+    const used = new Set([...onForm, ...issuedCodes.current])
+    let n = 1
+    while (used.has(`DOC-${String(n).padStart(4, '0')}`)) n += 1
+    const code = `DOC-${String(n).padStart(4, '0')}`
+    issuedCodes.current.add(code)
+    return code
+  }
   const setOwnerDocuments = (ownerId: string, documents: PartyDocument[]) => { setPapers((p) => ({ ...p, ownerDocuments: { ...p.ownerDocuments, [ownerId]: documents } })); clear('owners') }
 
   const longText = (value: string, onChange: (next: string) => void, props: { id?: string; placeholder?: string; invalid?: boolean; inputMode?: 'url'; 'aria-label'?: string } = {}) => (
@@ -306,13 +379,26 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
         <FormSection title="Identity" icon={<Building2 className="h-3.5 w-3.5" />} cols={4} className="shadow-card">
           {text('name', 'Company name', true, true)}
           <Field label="Company type" required error={errors.companyType}>
-            <Select value={form.companyType ?? ''} onChange={(e) => setField('companyType', e.target.value)} invalid={Boolean(errors.companyType)}>
+            <Select value={form.companyType ?? ''} onChange={(e) => changeType(e.target.value)} invalid={Boolean(errors.companyType)}>
               <option value="">Select…</option>
               {types.map((o) => <option key={o} value={o}>{o}</option>)}
             </Select>
           </Field>
-          {text('brand', 'Brand name')}
-          {text('sector', 'Sector', false, false, 'e.g. Agriculture machinery')}
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="brand" className="text-[13px] font-semibold text-silver-700">Brand name</label>
+              {canEdit ? <button type="button" onClick={() => setField('extraBrands', [...form.extraBrands, ''])} className="text-[11.5px] font-semibold text-sapphire-700 hover:underline">+ Add brand name</button> : null}
+            </div>
+            {longText(form.brand ?? '', (v) => setField('brand', v), { id: 'brand', invalid: Boolean(errors.brand) })}
+            {form.extraBrands.map((line, i) => (
+              <div key={i} className="flex items-start gap-1.5">
+                <div className="min-w-0 flex-1">{longText(line, (v) => setField('extraBrands', form.extraBrands.map((t, j) => (j === i ? v : t))), { 'aria-label': `Brand name ${i + 2}`, placeholder: `Brand name ${i + 2}` })}</div>
+                {canEdit ? <Button type="button" size="icon" variant="ghost" className="text-rose-700" icon={<Trash2 className="h-4 w-4" />} onClick={() => setField('extraBrands', form.extraBrands.filter((_, j) => j !== i))} aria-label={`Remove brand name ${i + 2}`} /> : null}
+              </div>
+            ))}
+            {errors.brand ? <p className="field-error text-xs font-medium text-rose-700">{errors.brand}</p> : null}
+          </div>
+          <SectorsField value={form.sectors} onChange={(next) => setField('sectors', next)} options={choices.sectors} error={errors.sectors} />
           <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="tagline" className="text-[13px] font-semibold text-silver-700">Tag line</label>
@@ -330,7 +416,7 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
           <div id="owners" className="col-span-full scroll-mt-24 border-t border-silver-200 pt-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-sm font-semibold text-navy-900"><Users className="h-4 w-4 text-silver-600" />{single ? role.one : `${role.many} (${shownOwners.length})`}</p>
-              {!single && canEdit ? <Button type="button" size="sm" variant="outline" icon={<Plus className="h-4 w-4" />} onClick={() => setField('owners', [...owners, blankOwner(owners)])}>Add {role.one.toLowerCase()}</Button> : null}
+              {!single && canEdit ? <Button type="button" size="sm" variant="outline" icon={<Plus className="h-4 w-4" />} disabled={allFull} title={allFull ? 'All three percentages already add up to 100%.' : undefined} onClick={() => setField('owners', [...owners, blankOwner(owners, form.companyType)])}>Add {role.one.toLowerCase()}</Button> : null}
             </div>
             {!form.companyType ? <p className="mb-2 text-xs text-silver-600">Choose the company type to set up a single proprietor or several partners/directors.</p> : null}
             {single && owners.length > 1 ? (
@@ -364,21 +450,21 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
                         </Field>
                       </div>
                     </div>
-                    {shareText ? (
+                    {multi ? (
                       <div className="grid items-start gap-3 sm:grid-cols-3">
-                        <Field label={shareText} error={errors[`owners.${i}.share`]}>
-                          <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.share === undefined || Number.isNaN(o.share) ? '' : String(o.share)} onChange={(e) => setOwner(i, { share: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.share`])} placeholder="%" />
-                        </Field>
-                        {profitLoss ? (
-                          <Field label="Profit %" error={errors[`owners.${i}.profit`]}>
-                            <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.profit === undefined || Number.isNaN(o.profit) ? '' : String(o.profit)} onChange={(e) => setOwner(i, { profit: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.profit`])} placeholder="%" />
-                          </Field>
-                        ) : null}
-                        {profitLoss ? (
-                          <Field label="Loss %" error={errors[`owners.${i}.loss`]}>
-                            <Input type="number" inputMode="decimal" min={0} max={100} step="any" value={o.loss === undefined || Number.isNaN(o.loss) ? '' : String(o.loss)} onChange={(e) => setOwner(i, { loss: e.target.value === '' ? undefined : Number(e.target.value) })} invalid={Boolean(errors[`owners.${i}.loss`])} placeholder="%" />
-                          </Field>
-                        ) : null}
+                        {OWNER_SHARES.map(({ key, label }) => {
+                          const locked = lockedShare(i, key)
+                          const left = round2(Math.max(0, 100 - sharesTotal(shownOwners, key, i)))
+                          const v = o[key]
+                          return (
+                            <Field key={key} label={label} error={errors[`owners.${i}.${key}`]} hint={locked ? 'Already 100% across the others' : `Up to ${left}%`}>
+                              <Input type="number" inputMode="decimal" min={0} max={left} step="any" readOnly={locked} disabled={locked}
+                                value={locked ? '0' : v === undefined || Number.isNaN(v) ? '' : String(v)}
+                                onChange={(e) => setOwner(i, { [key]: e.target.value === '' ? undefined : Number(e.target.value) } as Partial<Owner>)}
+                                invalid={Boolean(errors[`owners.${i}.${key}`])} placeholder="%" aria-label={`${label} for ${o.name || o.code}`} />
+                            </Field>
+                          )
+                        })}
                       </div>
                     ) : null}
                     <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -389,12 +475,26 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
                         <Input type="email" value={o.email} onChange={(e) => setOwner(i, { email: e.target.value })} invalid={Boolean(errors[`owners.${i}.email`])} />
                       </Field>
                     </div>
+                    <div className="min-w-0 border-t border-silver-200 pt-3">
+                      <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-silver-700"><MapPin className="h-4 w-4" /> {role.one} address</p>
+                      <CascadingAddressFields
+                        value={readAddress(o as unknown as Record<string, unknown>, OWNER_ADDRESS)}
+                        onChange={(next) => setOwner(i, writeAddress(next, OWNER_ADDRESS) as Partial<Owner>)}
+                        errors={Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith(`owners.${i}.addr.`)).map(([k, v]) => [k.slice(`owners.${i}.addr.`.length), v])) as AddressErrors}
+                        hide={OWNER_ADDRESS_HIDE}
+                        disabled={!canEdit}
+                      />
+                    </div>
                   </div>
                   <div className="min-w-0 border-t border-silver-300 p-3">
                     <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-silver-700">
                       <FileText className="h-4 w-4" /> {role.one} documents{papers.ownerDocuments[o.id]?.length ? ` (${papers.ownerDocuments[o.id].length})` : ''}
                     </p>
                     <DocumentManagerWithHistory
+                      section="owner"
+                      hideUsedTypes
+                      companyId={base.id}
+                      localCode={localCode}
                       value={papers.ownerDocuments[o.id]}
                       onChange={(next) => setOwnerDocuments(o.id, next)}
                       readOnly={!canEdit}
@@ -408,18 +508,26 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
             <datalist id="owner-designations">{designationsFor(form.companyType).map((d) => <option key={d} value={d} />)}</datalist>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-silver-600">
               <span>{!single && form.companyType && shownOwners.length < 2 ? `A ${form.companyType.toLowerCase()} usually has at least two ${role.many.toLowerCase()}.` : single ? 'A proprietor owns 100% of the business.' : ''}</span>
-              {shareText && shownOwners.length > 1 ? (
-                <span className={cn('tnum font-semibold', totalShare === 100 ? 'text-emerald-700' : totalShare > 100 ? 'text-rose-700' : 'text-amber-700')}>
-                  Total {shareText.replace(' %', '').toLowerCase()}: {totalShare}%{totalShare === 100 ? ' ✓' : totalShare > 100 ? ' — over 100%' : ' — not yet 100%'}
-                </span>
-              ) : null}
             </div>
+            {multi ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-3" aria-live="polite">
+                {totals.map((t) => (
+                  <div key={t.key} className={cn('flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold ring-1 ring-inset', t.sum === 100 ? 'bg-emerald-50 text-emerald-800 ring-emerald-300' : t.sum > 100 ? 'bg-rose-50 text-rose-800 ring-rose-300' : 'bg-amber-50 text-amber-900 ring-amber-300')}>
+                    <span>{t.total}</span>
+                    <span className="tnum">{t.sum}%{t.sum === 100 ? ' ✓' : t.sum > 100 ? ' — over 100%' : ' — needs 100%'}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {allFull && canEdit ? <p className="mt-2 text-xs text-silver-600">All three percentages add up to 100%, so no more {role.many.toLowerCase()} can be added.</p> : null}
           </div>
         </FormSection>
 
         <FormSection title="Registration" icon={<ShieldCheck className="h-3.5 w-3.5" />} cols={2} className="shadow-card">
           <div className="col-span-full">
             <RegistrationManager
+              companyId={base.id}
+              localCode={localCode}
               value={papers.registrations}
               onChange={(next) => { setPapers((p) => ({ ...p, registrations: next })); clear('reg', 'registrations') }}
               errors={regErrors}
@@ -434,6 +542,9 @@ function Editor({ base, basePapers, choices, isNew, canEdit, activeId, busy, onB
         <FormSection title="Company Documents" icon={<FileText className="h-3.5 w-3.5" />} cols={2} className="shadow-card">
           <div className="col-span-full">
             <DocumentManagerWithHistory
+              section="company"
+              companyId={base.id}
+              localCode={localCode}
               value={papers.documents}
               onChange={(next) => setPapers((p) => ({ ...p, documents: next }))}
               readOnly={!canEdit}

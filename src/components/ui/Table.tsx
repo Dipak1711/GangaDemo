@@ -1,5 +1,6 @@
 import type { ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react'
-import { Inbox } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronsUpDown, Inbox } from 'lucide-react'
+import { useSortedRows, type SortState, type SortValue } from '@/lib/sort'
 import { cn } from '@/lib/utils'
 
 export function TableShell({ children, className }: { children: ReactNode; className?: string }) {
@@ -74,6 +75,44 @@ export function Th({
   )
 }
 
+/**
+ * A column heading that sorts: click once for A → Z, again for Z → A, a third time for the table's own order.
+ * The arrow shows the current way; the faint double arrow means "not sorted".
+ */
+export function SortTh({ label, sortKey, sort, onSort, align = 'left', className }: {
+  label: ReactNode; sortKey: string; sort: SortState | null; onSort: (key: string) => void; align?: 'left' | 'right' | 'center'; className?: string
+}) {
+  const dir = sort?.key === sortKey ? sort.dir : null
+  const next = dir === 'asc' ? 'descending' : dir === 'desc' ? 'default order' : 'ascending'
+  return (
+    <Th align={align} className={cn('p-0', className)} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}>
+      <button type="button" onClick={() => onSort(sortKey)} title={`Sort ${next}`}
+        className={cn('group inline-flex w-full items-center gap-1 px-3.5 py-2 uppercase transition-colors hover:text-navy-900 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-600',
+          align === 'right' && 'justify-end', align === 'center' && 'justify-center', dir && 'text-sapphire-700')}>
+        <span>{label}</span>
+        {dir === 'asc' ? <ArrowUp className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+          : dir === 'desc' ? <ArrowDown className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+            : <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-35 transition-opacity group-hover:opacity-80" />}
+      </button>
+    </Th>
+  )
+}
+
+/** A heading row where every column with a `key` sorts on click; columns without one stay plain. */
+export function SortHead({ columns, sort, onSort }: {
+  columns: Array<{ key?: string; label: ReactNode; align?: 'left' | 'right' | 'center'; className?: string }>; sort: SortState | null; onSort: (key: string) => void
+}) {
+  return (
+    <THead>
+      <tr>
+        {columns.map((c, i) => (c.key
+          ? <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={onSort} align={c.align} className={c.className} />
+          : <Th key={`plain-${i}`} align={c.align} className={c.className}>{c.label}</Th>))}
+      </tr>
+    </THead>
+  )
+}
+
 export function Td({
   children,
   className,
@@ -111,4 +150,16 @@ export function TableEmptyRow({ colSpan, children }: { colSpan: number; children
       </td>
     </tr>
   )
+}
+
+/**
+ * Sorting for a page that draws its own table, without moving its hooks: wrap the table and
+ * draw it from the sorted rows. `values` says what each sortable column sorts by.
+ */
+export function Sorted<T>({ rows, values, tree, children }: {
+  rows: T[]; values: Record<string, (row: T) => SortValue>; tree?: boolean
+  children: (sorted: T[], sort: SortState | null, onSort: (key: string) => void) => ReactNode
+}) {
+  const s = useSortedRows(rows, values, { tree })
+  return <>{children(s.rows, s.sort, s.cycle)}</>
 }

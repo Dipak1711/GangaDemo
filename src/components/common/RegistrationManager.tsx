@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Form'
 import { formatBytes } from '@/lib/fileStore'
 import { cn, formatDateTime } from '@/lib/utils'
-import { actionBtn, FilePicker, FilePreview, HistoryButton, iconBtn, Thumb, useDocumentFiles, usePendingReport, versionLabel, VersionHistory, type FileMeta } from '@/components/common/documentParts'
+import { actionBtn, FilePicker, FilePreview, HistoryButton, iconBtn, Thumb, useDocumentFiles, usePendingReport, versionLabel, VersionHistory, type FileMeta, codeTaken, GenerateCodeButton } from '@/components/common/documentParts'
 import { blankRegistration } from '@/lib/company'
 
 const FieldError = ({ message }: { message?: string }) => (message ? <p className="field-error mt-1 text-xs font-medium text-rose-700">{message}</p> : null)
@@ -19,6 +19,10 @@ export interface RegistrationManagerProps {
   placeholders?: Record<string, string>
   readOnly?: boolean
   onPendingChange?: (pending: boolean) => void
+  /** Company whose DOC-#### series Generate uses; defaults to the company being worked in. */
+  companyId?: string
+  /** Next code for a company not saved yet, unique across the whole form. */
+  localCode?: () => string
 }
 
 /**
@@ -26,7 +30,7 @@ export interface RegistrationManagerProps {
  * number and a certificate file. Replacing a certificate keeps the old one in
  * History, exactly like the document manager.
  */
-export function RegistrationManager({ value, onChange, errors = {}, placeholders = {}, readOnly = false, onPendingChange }: RegistrationManagerProps) {
+export function RegistrationManager({ value, onChange, errors = {}, placeholders = {}, readOnly = false, onPendingChange, companyId, localCode }: RegistrationManagerProps) {
   const { pickFile, store, withNewVersion, download, toast } = useDocumentFiles()
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [preview, setPreview] = useState<{ key: string; version: number | 'current' } | null>(null)
@@ -81,6 +85,7 @@ export function RegistrationManager({ value, onChange, errors = {}, placeholders
             <tr>
               <th className="w-[22%] px-3 py-2.5">Registration</th>
               <th className="w-[24%] px-3 py-2.5">Number / Code</th>
+              <th className="px-3 py-2.5 whitespace-nowrap">Doc. code</th>
               <th className="px-3 py-2.5">Certificate</th>
               <th className="px-3 py-2.5">Uploaded</th>
               <th className="px-3 py-2.5 text-right">Actions</th>
@@ -108,6 +113,17 @@ export function RegistrationManager({ value, onChange, errors = {}, placeholders
                     <td className="px-3 py-2.5">
                       <Input aria-label={`${r.type || 'Registration'} number`} value={r.number ?? ''} onChange={(e) => patch(r.key, { number: e.target.value })} placeholder={placeholders[r.key] ?? 'Number or code'} invalid={Boolean(errors[`${r.key}.number`])} disabled={readOnly} className="h-9! font-mono text-[13px]!" />
                       <FieldError message={errors[`${r.key}.number`]} />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {r.docId || readOnly ? (
+                        <span className="flex h-9 items-center font-mono text-xs whitespace-nowrap text-silver-700">{r.code || <span className="font-sans text-silver-500" title="The code is given when you save">On save</span>}</span>
+                      ) : (
+                        <div className="flex min-w-36 flex-col gap-1">
+                          <Input aria-label={`${r.type || 'Registration'} document code`} value={r.code ?? ''} onChange={(e) => patch(r.key, { code: e.target.value })} placeholder="Blank = automatic" maxLength={30} className="h-9! font-mono" invalid={codeTaken(value.filter((x) => x.key !== r.key), r.code ?? '')} />
+                          <GenerateCodeButton companyId={companyId} onCode={(c) => patch(r.key, { code: c })} localCode={localCode} />
+                          {codeTaken(value.filter((x) => x.key !== r.key), r.code ?? '') ? <FieldError message="Already used in another row" /> : null}
+                        </div>
+                      )}
                     </td>
                     <td className="max-w-60 px-3 py-2.5">
                       {hasFile ? (
@@ -146,7 +162,7 @@ export function RegistrationManager({ value, onChange, errors = {}, placeholders
 
                   {panel === 'update' ? (
                     <tr className="bg-sapphire-50/50">
-                      <td colSpan={5} className="px-3 pb-3">
+                      <td colSpan={6} className="px-3 pb-3">
                         <div className="rounded-xl bg-surface p-3 ring-1 ring-sapphire-200">
                           <p className="mb-2 text-sm font-semibold text-navy-900">Renew {r.type} <span className="font-normal text-silver-600">— the current certificate and number move to History; nothing is overwritten.</span></p>
                           <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr_auto] sm:items-end">
@@ -166,7 +182,7 @@ export function RegistrationManager({ value, onChange, errors = {}, placeholders
 
                   {panel === 'remove' ? (
                     <tr className="bg-rose-50/60">
-                      <td colSpan={5} className="px-3 py-2.5">
+                      <td colSpan={6} className="px-3 py-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-rose-900">
                           <span>Remove <strong>{r.type || 'this registration'}</strong>{versions ? <> and its {versions} earlier certificate{versions === 1 ? '' : 's'}</> : null}?</span>
                           <span className="flex gap-2">
@@ -180,7 +196,7 @@ export function RegistrationManager({ value, onChange, errors = {}, placeholders
 
                   {panel === 'history' ? (
                     <tr className="bg-sapphire-50/50">
-                      <td colSpan={5} className="px-3 pb-3">
+                      <td colSpan={6} className="px-3 pb-3">
                         <VersionHistory
                           doc={r}
                           revealKey={r.key}

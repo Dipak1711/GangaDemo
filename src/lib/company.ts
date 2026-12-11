@@ -9,7 +9,19 @@ export const DEFAULT_REGISTRATIONS: Array<{ key: string; title: string; field: '
   { key: 'msme', title: 'MSME / Udyam Certificate', field: 'msme', placeholder: 'UDYAM-GJ-24-0012345' },
 ]
 
-export const isSingleOwner = (companyType: string) => companyType === 'Proprietorship'
+/**
+ * The layout each company type follows, as set in Drop-down Lists. The four standard types keep their own rules;
+ * a type added there follows the template chosen for it (single owner, or several partners/directors with percentages).
+ */
+const layouts = new Map<string, 'single_owner' | 'multi_partner'>()
+export function setCompanyTypeLayouts(items: Array<{ label: string; layout?: string | null }>) {
+  layouts.clear()
+  for (const i of items) if (i.layout === 'single_owner' || i.layout === 'multi_partner') layouts.set(i.label, i.layout)
+}
+const STANDARD = ['Proprietorship', 'Partnership', 'LLP', 'Private Limited']
+const customLayout = (companyType: string) => (STANDARD.includes(companyType) ? undefined : layouts.get(companyType))
+
+export const isSingleOwner = (companyType: string) => companyType === 'Proprietorship' || customLayout(companyType) === 'single_owner'
 
 /** What owners are called for a company type. */
 export function ownerRole(companyType: string): { one: string; many: string } {
@@ -18,7 +30,7 @@ export function ownerRole(companyType: string): { one: string; many: string } {
     case 'Partnership': return { one: 'Partner', many: 'Partners' }
     case 'LLP': return { one: 'Designated partner', many: 'Designated partners' }
     case 'Private Limited': return { one: 'Director', many: 'Directors' }
-    default: return { one: 'Owner', many: 'Owners / partners' }
+    default: return customLayout(companyType) === 'single_owner' ? { one: 'Owner', many: 'Owner' } : { one: 'Owner', many: 'Owners / partners' }
   }
 }
 
@@ -37,15 +49,27 @@ export function designationsFor(companyType: string): string[] {
   }
 }
 
+/** Several partners or directors: Partnership, LLP, Private Limited, or a custom type on that layout. */
+export const isMultiOwner = (companyType: string) => Boolean(companyType) && !isSingleOwner(companyType)
+
+/** The three percentages every partner or director records; each must add up to 100% across them. */
+export const OWNER_SHARES = [
+  { key: 'share', label: 'Shareholding / Ownership %', total: 'Total Shareholding / Ownership' },
+  { key: 'profit', label: 'Profit / Loss %', total: 'Total Profit / Loss' },
+  { key: 'working', label: 'Working %', total: 'Total Working' },
+] as const
+export type OwnerShareKey = (typeof OWNER_SHARES)[number]['key']
+
+/** Code prefix the database gives a new owner: DIR- for directors, PRT- for partners, OWN- for a proprietor. */
+export const ownerCodePrefix = (companyType: string) => (companyType === 'Private Limited' ? 'DIR-' : isMultiOwner(companyType) ? 'PRT-' : 'OWN-')
+
 /** What the share column means for a company type, or null when it doesn't apply (a proprietor owns 100%). */
 export function shareLabel(companyType: string): string | null {
-  if (companyType === 'Proprietorship') return null
-  if (companyType === 'Private Limited') return 'Shareholding %'
-  return 'Profit share %'
+  return isMultiOwner(companyType) ? 'Shareholding / Ownership %' : null
 }
 
 /** Directors also record their part of profit and of loss, beside their shareholding. */
-export const hasProfitLoss = (companyType: string) => companyType === 'Private Limited'
+export const hasProfitLoss = (companyType: string) => isMultiOwner(companyType)
 
 export const blankContact = (): CompanyContact => ({ id: uid('ct'), department: '', label: '', email: '', mobile: '', whatsapp: '' })
 export const blankSocial = (): SocialLink => ({ id: uid('sl'), platform: '', url: '' })

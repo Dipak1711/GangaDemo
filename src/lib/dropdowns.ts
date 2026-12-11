@@ -27,6 +27,8 @@ export const DROPDOWN_CATEGORIES: DropdownCategory[] = [
   { key: 'contactMethods', label: 'Contact Methods', description: 'How a follow-up is made', usedIn: 'Sales → Follow-ups' },
   { key: 'dealerCategories', label: 'Dealer Categories', description: 'Kinds of dealer and distributor', usedIn: 'Sales → Dealers' },
   { key: 'tenderTypes', label: 'Tender Types', description: 'Kinds of tender and project', usedIn: 'Sales → Tenders' },
+  { key: 'mainDepartments', label: 'Main Departments', description: 'Names offered for a main (top-level) department', usedIn: 'Company Profile → Department' },
+  { key: 'sectors', label: 'Sectors', description: 'Industry sectors a company works in', usedIn: 'Company Profile → My Profile' },
 ]
 
 const DEFAULTS: Record<DropdownKey, string[]> = {
@@ -50,9 +52,11 @@ const DEFAULTS: Record<DropdownKey, string[]> = {
   contactMethods: [],
   dealerCategories: [],
   tenderTypes: [],
+  mainDepartments: ['Management & Administration', 'Sales & Marketing', 'Engineering, Design & Production', 'Purchase, Supply Chain & Warehouse', 'Finance & Accounts', 'Legal & Compliance', 'HR & Administration', 'Assets & Maintenance', 'IT, ERP & Digital Systems', 'Business Extensions (Export, Import, Tender, Exhibition & After-Sales Service)', 'Government Information & Compliance Centre'],
+  sectors: ['Agriculture', 'Agriculture machinery', 'Engineering', 'Manufacturing', 'Pharma', 'Chemicals', 'Food processing', 'Textiles', 'Automobile', 'Construction', 'Trading', 'IT and services', 'Other'],
 }
 
-const PREFIX: Record<DropdownKey, string> = { documentTypes: 'dt', companyTypes: 'ct', departments: 'dd', designations: 'dg', salutations: 'sl', customerTypes: 'cu', leadSources: 'ls', lostReasons: 'lr', contactMethods: 'cm', dealerCategories: 'dc', tenderTypes: 'tt' }
+const PREFIX: Record<DropdownKey, string> = { documentTypes: 'dt', companyTypes: 'ct', departments: 'dd', designations: 'dg', salutations: 'sl', customerTypes: 'cu', leadSources: 'ls', lostReasons: 'lr', contactMethods: 'cm', dealerCategories: 'dc', tenderTypes: 'tt', sectors: 'sc', mainDepartments: 'md' }
 
 /** The pre-populated lists for a fresh install. Ids are stable so seeds stay deterministic. */
 export function seedDropdowns(): DropdownLists {

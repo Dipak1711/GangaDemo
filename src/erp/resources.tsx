@@ -13,7 +13,7 @@ const status: FieldDef = { key: 'status', label: 'Status', type: 'select', requi
 const statusColumn = { label: 'Status', key: 'status', render: (r: Row) => <Status value={r.status} /> }
 const col = (key: string, label: string) => ({ key, label })
 const byName = (r: Row) => r.name
-const itemTypes = opts('product', 'raw_material', 'packing_material', 'consumable')
+const itemTypes = opts('product', 'semi_finished', 'raw_material', 'packing_material', 'consumable')
 
 const address = [text('address1', 'Address line 1', { full: true }), text('address2', 'Address line 2', { full: true }), text('city', 'City / village'), text('taluka', 'Taluka'), text('district', 'District'), text('state', 'State'), text('country', 'Country'), text('pin', 'PIN code')]
 const contactFields = [text('name', 'Name', { required: true }), text('designation', 'Designation'), text('email', 'Email', { type: 'email' }), text('phone', 'Phone')]

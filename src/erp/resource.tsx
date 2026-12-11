@@ -5,7 +5,8 @@ import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Form'
-import { Table, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { SortTh, Table, TableShell, TBody, Td, Th, THead, TR } from '@/components/ui/Table'
+import { sortable, sortRows, textOf, useSort, type SortValue } from '@/lib/sort'
 import { FormActions } from '@/components/common/FormActions'
 import { insert, list, remove, rpc, update, type Filters, type Row } from '@/erp/db'
 import { useSession } from '@/erp/session'
@@ -15,6 +16,10 @@ export interface Column {
   label: string
   key: string
   render?: (row: Row, names: (field: string, id: string) => string) => ReactNode
+  /** Set false for a column that should not sort when its heading is clicked. */
+  sortable?: boolean
+  /** What the column sorts by, when that is not what it shows. */
+  sortValue?: (row: Row) => SortValue
 }
 
 export interface ChildDef {
@@ -56,11 +61,24 @@ export interface ResourceDef {
   shared?: boolean
   archive?: 'archived_at' | 'status'
   title_of?: (row: Row) => string
+  /** Only some records are listed (for example products out of all items). */
+  filter?: (row: Row) => boolean
+  /** A record that can no longer be edited (for example an approved one). */
+  locked?: (row: Row) => boolean
   children?: ChildDef[]
   extra?: ComponentType<{ record: Row; reload: () => Promise<void> }>
   /** Warns about records that look like the one being typed. */
   similar?: { rpc: string; args: (draft: Row, record: Row | null) => Row; show: (row: Row) => string }
 }
+
+/** Where the database (migration 97) lets an entry be deleted: master data any time, workflow records only at their first stage. */
+const DELETABLE = new Set(['item_categories', 'units', 'unit_conversions', 'countries', 'states', 'currencies', 'tax_codes', 'transporters', 'warehouses', 'storage_locations', 'designations', 'departments', 'items', 'vendors', 'customers', 'sales_territories'])
+const DELETABLE_EARLY: Record<string, string[]> = {
+  bom_headers: ['draft'], eng_specifications: ['draft'], eng_drawings: ['draft'], prod_plans: ['draft'], prod_orders: ['draft'],
+  sales_quotations: ['draft'], sales_orders: ['draft'], leads: ['new', 'contacted'], enquiries: ['new'], marketing_campaigns: ['planned'],
+  service_cases: ['open'], tenders: ['identified'], dealer_profiles: ['applied'],
+}
+const canDelete = (def: { table: string }, row: Row) => DELETABLE.has(def.table) || Boolean(DELETABLE_EARLY[def.table]?.includes(row.status))
 
 const isArchived = (def: { archive?: string }, row: Row) => (def.archive === 'archived_at' ? Boolean(row.archived_at) : def.archive === 'status' ? row.status === 'archived' : false)
 
@@ -89,7 +107,7 @@ const namer = (options: Record<string, Array<[string, string]>>, fields: FieldDe
   return choices.find(([v]) => v === id)?.[1] ?? (id || '—')
 }
 
-function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; editable: boolean }) {
+export function ChildList({ def, parent, editable }: { def: ChildDef; parent: Row; editable: boolean }) {
   const { company } = useSession()
   const { run, busy } = useAction()
   const ids = def.ids ?? ['id']
@@ -186,7 +204,7 @@ function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; recor
   const [errors, setErrors] = useState<Record<string, string>>({})
   const options = useRefOptions(def.fields, session.company?.id)
   const holds = def.shared ? session.canAnywhere : session.can
-  const editable = isNew ? holds(def.create) : holds(def.edit)
+  const editable = isNew ? holds(def.create) : holds(def.edit) && !def.locked?.(record!)
   const archived = record ? isArchived(def, record) : false
 
   const save = async () => {
@@ -264,10 +282,27 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
     if (await run(() => update(def.table, { id: row.id }, values, row.row_version), archived ? 'Restored.' : 'Archived.')) await reload()
   }
 
+  const deleteRow = async (row: Row) => {
+    if (!window.confirm('Delete this record permanently? This cannot be undone. If it is already used elsewhere, archive it instead.')) return
+    if (await run(() => remove(def.table, { id: row.id }), 'Deleted.')) await reload()
+  }
+
+  const { sort, cycle } = useSort(() => setPage(0))
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return (data ?? []).filter((r) => (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
-  }, [data, search, showArchived, def])
+    const found = (data ?? []).filter((r) => (!def.filter || def.filter(r)) && (showArchived || !isArchived(def, r)) && (!term || JSON.stringify(Object.values(r)).toLowerCase().includes(term)))
+    // Header sorting: none keeps the table's own order.
+    const col = sort && def.columns.find((c) => c.key === sort.key)
+    if (!sort || !col) return found
+    const field = def.fields.find((f) => f.key === col.key)
+    const value = (row: Row): SortValue => {
+      if (col.sortValue) return col.sortValue(row)
+      if (field && (field.ref || field.options) && row[col.key]) return name(col.key, String(row[col.key]))
+      if (sortable(row[col.key])) return row[col.key] as SortValue
+      return col.render ? textOf(col.render(row, name)) : ''
+    }
+    return sortRows(found, value, sort.dir)
+  }, [data, search, showArchived, def, sort, name])
 
   if (data === undefined) return <Loading error={error} />
   const pages = Math.max(1, Math.ceil(rows.length / size))
@@ -305,7 +340,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       </div>
       <TableShell>
         <Table>
-          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => <Th key={c.key}>{c.label}</Th>)}{canEdit ? <Th className="text-right">Actions</Th> : null}</tr></THead>
+          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => (c.sortable === false ? <Th key={c.key}>{c.label}</Th> : <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={cycle} />))}{canEdit ? <Th className="text-right">Actions</Th> : null}</tr></THead>
           <TBody>
             {shown.map((row, n) => (
               <TR key={row.id} onClick={() => setParams({ id: row.id })}>
@@ -316,9 +351,10 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
                 })}
                 {canEdit ? (
                   <Td>
-                    <span className="flex justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+                    <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                       <Button size="icon" variant="ghost" className="text-sky-700 hover:bg-sky-50" aria-label="Edit" title="Edit" onClick={() => setParams({ id: row.id })}><Pencil className="h-4 w-4" /></Button>
                       {def.archive ? <Button size="icon" variant="ghost" className={isArchived(def, row) ? 'text-emerald-700 hover:bg-emerald-50' : 'text-amber-700 hover:bg-amber-50'} aria-label={isArchived(def, row) ? 'Restore' : 'Archive'} title={isArchived(def, row) ? 'Restore' : 'Archive'} disabled={busy} onClick={() => void toggleArchive(row)}>{isArchived(def, row) ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button> : null}
+                      {!canDelete(def, row) || def.locked?.(row) ? null : <Button size="icon" variant="ghost" className="text-rose-700 hover:bg-rose-50" aria-label="Delete" title="Delete" disabled={busy} onClick={() => void deleteRow(row)}><Trash2 className="h-4 w-4" /></Button>}
                     </span>
                   </Td>
                 ) : null}
