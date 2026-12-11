@@ -21,7 +21,7 @@ const EMPTY: DropdownLists = { documentTypes: [], companyTypes: [], departments:
 
 const SECTIONS: Array<{ key: DocSection; label: string }> = [
   { key: 'owner', label: 'Owner / Partner Documents' }, { key: 'company', label: 'Company Documents' }, { key: 'branch', label: 'Branches' },
-  { key: 'department', label: 'Department' }, { key: 'sales', label: 'Sales' },
+  { key: 'department', label: 'Department' }, { key: 'sales', label: 'Sales' }, { key: 'hr', label: 'HR (employees and candidates)' },
 ]
 const ALL_SECTIONS = SECTIONS.map((s) => s.key)
 const LAYOUTS: Array<{ key: CompanyLayout; label: string; hint: string }> = [

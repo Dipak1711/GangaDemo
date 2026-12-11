@@ -99,19 +99,25 @@ const TONES: Record<string, { chip: string; dot: string }> = {
 const STATUS_TONE: Record<string, keyof typeof TONES> = {
   // done, good, live
   published: 'green', active: 'green', approved: 'green', completed: 'green', won: 'green', converted: 'green', resolved: 'green', delivered: 'green', accepted: 'green',
+  present: 'green', joined: 'green', selected: 'green', offer_accepted: 'green', filled: 'green', attended: 'green', sent_to_finance: 'green', proceed: 'green',
   done: 'green', on_track: 'green', quoted: 'green', pass: 'green', passed: 'green', received: 'green', paid: 'green', available: 'green', current: 'green', ok: 'green',
   // started, waiting on others
   open: 'blue', submitted: 'blue', resubmitted: 'blue', in_progress: 'blue', new: 'blue', contacted: 'blue', preparing: 'blue', registered: 'blue', sent: 'blue',
+  screening: 'blue', interview: 'blue', offered: 'blue', assigned: 'blue', ongoing: 'blue', manager_review: 'blue',
   confirmed: 'blue', released: 'blue', scheduled: 'blue', started: 'blue', identified: 'blue', applied: 'blue',
   // needs attention
+  half_day: 'orange', self_review: 'orange', normal: 'blue', low: 'grey',
   pending: 'orange', pending_approval: 'orange', on_leave: 'orange', returned: 'orange', in_review: 'orange', qualified: 'orange', under_review: 'orange',
   awaiting_customer: 'orange', suspended: 'orange', at_risk: 'orange', high: 'orange', amending: 'orange', rework: 'orange', hold: 'orange', on_hold: 'orange', partial: 'orange',
   // planned, special
+  holiday: 'purple', proposed: 'purple', probation: 'purple',
   planned: 'purple', revision: 'purple', amended: 'purple', superseded: 'purple', no_bid: 'purple',
   // problems
   rejected: 'red', blocked: 'red', disabled: 'red', urgent: 'red', confidential: 'red', lost: 'red', declined: 'red', delayed: 'red', overdue: 'red',
+  absent: 'red', offer_declined: 'red', no_show: 'red', grievance: 'red',
   fail: 'red', failed: 'red', scrap: 'red', terminated: 'red', cancelled: 'red',
   // inactive, not started
+  weekly_off: 'grey', withdrawn: 'grey', resigned: 'grey', not_applicable: 'grey',
   closed: 'grey', archived: 'grey', inactive: 'grey', exited: 'grey', expired: 'grey', not_started: 'grey', draft: 'grey', dormant: 'grey', prospect: 'grey',
 }
 export const label = (code: string) => code.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
@@ -133,13 +139,27 @@ export const formatDay = (value?: string | null) =>
 export interface FieldDef {
   key: string
   label: string
-  type?: 'text' | 'textarea' | 'number' | 'date' | 'email' | 'select' | 'checkbox' | 'lines'
+  /** datetime: a local date and time, stored as a timestamp. */
+  type?: 'text' | 'textarea' | 'number' | 'date' | 'datetime' | 'time' | 'email' | 'select' | 'checkbox' | 'lines'
   required?: boolean
   options?: Array<[string, string]>
   /** Choices taken from another table. */
   ref?: { table: string; label: (row: Row) => string; companyOnly?: boolean; filter?: Record<string, string>; /** What is stored when it is not the row id (a list value). */ value?: (row: Row) => string; /** Keeps only some rows. */ where?: (row: Row) => boolean }
   full?: boolean
   readOnlyOnEdit?: boolean
+  /** An empty choice is saved as no value (for number or checked columns). */
+  nullable?: boolean
+}
+
+/** A stored timestamp (or what was typed) as the value of a datetime-local input. */
+export function localDateTime(value: unknown): string {
+  if (!value) return ''
+  const s = String(value)
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) return s
+  const d = new Date(s)
+  if (Number.isNaN(d.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
 /** Form values as the database expects them: empty choices and numbers become "no value". */
@@ -150,7 +170,9 @@ export function toValues(fields: FieldDef[], draft: Row): Row {
     if (f.type === 'checkbox') out[f.key] = Boolean(v)
     else if (f.type === 'lines') out[f.key] = String(Array.isArray(v) ? v.join('\n') : (v ?? '')).split('\n').map((s) => s.trim()).filter(Boolean)
     else if (f.type === 'number') out[f.key] = v === '' || v === undefined || v === null ? null : Number(v)
-    else if (f.type === 'date' || f.ref) out[f.key] = v || null
+    else if (f.nullable && (v === '' || v === undefined || v === null)) out[f.key] = null
+    else if (f.type === 'datetime') out[f.key] = v ? new Date(v).toISOString() : null
+    else if (f.type === 'date' || f.type === 'time' || f.ref) out[f.key] = v || null
     else out[f.key] = typeof v === 'string' ? v.trim() : (v ?? (f.type === 'select' ? null : ''))
   }
   return out
@@ -190,6 +212,8 @@ export function Fields({ fields, draft, onChange, errors = {}, options = {}, dis
               </Select>
             ) : f.type === 'textarea' || f.type === 'lines' ? (
               <Textarea rows={2} value={Array.isArray(value) ? value.join('\n') : (value ?? '')} disabled={off} invalid={invalid} onChange={(e) => set(e.target.value)} />
+            ) : f.type === 'datetime' ? (
+              <Input type="datetime-local" value={localDateTime(value)} disabled={off} invalid={invalid} onChange={(e) => set(e.target.value)} />
             ) : (
               <Input type={f.type ?? 'text'} step={f.type === 'number' ? 'any' : undefined} value={value ?? ''} disabled={off} invalid={invalid} onChange={(e) => set(e.target.value)} />
             )}

@@ -36,6 +36,7 @@ import { AccessPage, ActivityPage, RolesPage, SettingsPage, UsersPage } from '@/
 import { SectionTabs, type SectionTab } from '@/erp/SectionTabs'
 import { productionNav, productionRoutes } from '@/modules/production/nav'
 import { purchaseNav, purchaseRoutes } from '@/modules/purchase/nav'
+import { hrNav, hrRoutes } from '@/modules/hr/nav'
 import { Sidebar, type NavGroup, type NavEntry } from '@/erp/Sidebar'
 import { cn } from '@/lib/utils'
 
@@ -279,6 +280,7 @@ function Shell() {
     { title: 'Sales & Marketing', icon: Handshake, entries: SALES_SECTIONS.map((x) => ({ to: x.tabs[0].to, text: x.text, icon: x.icon, also: x.tabs.map((t) => t.to), show: x.tabs.some((t) => t.show) })) },
     { title: 'Engineering & Production', icon: Factory, entries: productionNav(can) },
     { title: 'Purchase & Warehouse', icon: Warehouse, entries: purchaseNav(can) },
+    { title: 'G – HR & Administration', icon: UsersRound, entries: hrNav(can) },
     { title: 'Master Data', icon: Boxes, entries: group('Master data') },
     { title: 'Admin / Security', icon: ShieldCheck, entries: [
       { to: '/users', text: 'Users & access', icon: UserCog, show: isAdmin },
@@ -371,6 +373,7 @@ function Shell() {
                     {can('crm.activity.manage') ? <Route path="/sales/follow-ups" element={salesSection('follow-ups', <FollowUpsPage />)} /> : null}
                     {productionRoutes(can)}
                     {purchaseRoutes(can)}
+                    {hrRoutes(can)}
                     {RESOURCES.some((r) => r.key === 'companies' && allowed(r.view, r.shared)) ? <Route path="/companies" element={<ProfilePage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'branches' && allowed(r.view, r.shared)) ? <Route path="/branches" element={<BranchesPage />} /> : null}
                     {RESOURCES.some((r) => r.key === 'departments' && allowed(r.view, r.shared)) ? <Route path="/departments" element={<DepartmentsPage />} /> : null}

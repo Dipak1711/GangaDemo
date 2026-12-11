@@ -23,7 +23,7 @@ export const PRODUCTION_SECTIONS: SectionDef[] = [
   { text: 'Drawings & Design', icon: PencilRuler, tabs: [tab('drawings', 'Drawings', 'eng.read', 'DrawingsPage'), tab('drawing-approval', 'Revisions & Approvals', 'eng.approve', 'DrawingApprovalPage')] },
   { text: 'Bill of Materials', icon: Layers, tabs: [tab('bom', 'BOM Management', 'bom.read', 'BomPage'), tab('bom-revisions', 'BOM Revisions', 'bom.approve', 'BomApprovalPage')] },
   { text: 'Production Planning', icon: CalendarRange, tabs: [tab('schedule', 'Production Schedule', 'prod.read', 'SchedulePage'), tab('orders', 'Production Orders', 'prod.read', 'OrdersPage')] },
-  { text: 'Production Operations', icon: Factory, tabs: [tab('job-cards', 'Job Cards', 'prod.read', 'JobCardsPage'), tab('consumption', 'Material Consumption', 'prod.read', 'ConsumptionPage'), tab('wip', 'Work-in-Progress', 'prod.read', 'WipPage')] },
+  { text: 'Production Operations', icon: Factory, tabs: [tab('job-cards', 'Job Cards', 'prod.read', 'JobCardsPage'), tab('consumption', 'Material Consumption', 'prod.read', 'ConsumptionPage'), tab('wip', 'Work-in-Progress', 'prod.read', 'WipPage'), tab('workforce', 'Workforce', 'prod.read', 'WorkforcePage')] },
   { text: 'Quality Control', icon: ShieldCheck, tabs: [tab('inspections', 'Inspections', 'quality.read', 'InspectionsPage'), tab('rejections', 'Rejections & Rework', 'quality.read', 'RejectionsPage')] },
   { text: 'Finished Goods & Costing', icon: PackageCheck, tabs: [tab('completion', 'Production Completion', 'prod.read', 'CompletionPage'), tab('costs', 'Cost Summaries', 'costing.read', 'CostsPage')] },
 ]

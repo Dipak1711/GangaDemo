@@ -10,7 +10,7 @@ import { sortable, sortRows, textOf, useSort, type SortValue } from '@/lib/sort'
 import { FormActions } from '@/components/common/FormActions'
 import { insert, list, remove, rpc, update, type Filters, type Row } from '@/erp/db'
 import { useSession } from '@/erp/session'
-import { BackLink, Fields, Loading, missing, Panel, toValues, useAction, useLoad, type FieldDef } from '@/erp/ui'
+import { BackLink, Fields, formatDay, formatWhen, Loading, missing, Panel, toValues, useAction, useLoad, type FieldDef } from '@/erp/ui'
 
 export interface Column {
   label: string
@@ -57,6 +57,7 @@ export interface ResourceDef {
   defaults?: Row
   /** Permission to see the page; none means every signed-in user. */
   view?: string
+  /** '*' lets any signed-in user try; the database decides (self-service forms). */
   create: string
   edit: string
   /** Shared by all companies, so the permission may come from any of them. */
@@ -74,7 +75,7 @@ export interface ResourceDef {
 }
 
 /** Where the database (migration 97) lets an entry be deleted: master data any time, workflow records only at their first stage. */
-const DELETABLE = new Set(['item_categories', 'units', 'unit_conversions', 'countries', 'states', 'currencies', 'tax_codes', 'transporters', 'warehouses', 'storage_locations', 'designations', 'departments', 'items', 'vendors', 'customers', 'sales_territories'])
+const DELETABLE = new Set(['item_categories', 'units', 'unit_conversions', 'countries', 'states', 'currencies', 'tax_codes', 'transporters', 'warehouses', 'storage_locations', 'designations', 'departments', 'items', 'vendors', 'customers', 'sales_territories', 'p2_g_16_holidays'])
 const DELETABLE_EARLY: Record<string, string[]> = {
   bom_headers: ['draft'], eng_specifications: ['draft'], eng_drawings: ['draft'], prod_plans: ['draft'], prod_orders: ['draft'],
   sales_quotations: ['draft'], sales_orders: ['draft'], leads: ['new', 'contacted'], enquiries: ['new'], marketing_campaigns: ['planned'],
@@ -126,7 +127,7 @@ export function ChildList({ def, parent, editable }: { def: ChildDef; parent: Ro
     const found = missing(def.fields, draft)
     setErrors(found)
     if (Object.keys(found).length) return
-    const values = toValues(def.fields, draft)
+    const values = toValues(def.fields.filter((f) => !draft.id || !f.readOnlyOnEdit), draft)
     const ok = await run(
       () => (draft.id ? update(def.table, { id: draft.id }, values, draft.row_version) : insert(def.table, { ...values, ...def.from?.(parent, company?.id), [def.parentKey]: parent.id })),
       'Saved.',
@@ -150,7 +151,7 @@ export function ChildList({ def, parent, editable }: { def: ChildDef; parent: Ro
               {rows.map((row, n) => (
                 <tr key={ids.map((k) => row[k]).join()}>
                   <td className="px-2 py-1.5 text-silver-600">{n + 1}</td>
-                  {def.fields.map((f) => <td key={f.key} className="px-2 py-1.5 text-navy-800">{f.ref || f.options ? name(f.key, row[f.key]) : f.type === 'checkbox' ? (row[f.key] ? 'Yes' : 'No') : (row[f.key] ?? '') === '' ? '—' : String(row[f.key])}</td>)}
+                  {def.fields.map((f) => <td key={f.key} className="px-2 py-1.5 text-navy-800">{f.ref || f.options ? name(f.key, row[f.key]) : f.type === 'checkbox' ? (row[f.key] ? 'Yes' : 'No') : (row[f.key] ?? '') === '' ? '—' : f.type === 'datetime' ? formatWhen(row[f.key]) : f.type === 'date' ? formatDay(row[f.key]) : String(row[f.key])}</td>)}
                   <td className="px-2 py-1.5 text-right whitespace-nowrap">
                     {editable ? (
                       <>
@@ -167,7 +168,7 @@ export function ChildList({ def, parent, editable }: { def: ChildDef; parent: Ro
       ) : null}
       {draft ? (
         <form className="mt-3 rounded-lg bg-silver-50 p-3 ring-1 ring-silver-200" onSubmit={(e) => { e.preventDefault(); void save() }} noValidate>
-          <Fields fields={def.fields} draft={draft} onChange={setDraft} errors={errors} options={options} />
+          <Fields fields={def.fields} draft={draft} onChange={setDraft} errors={errors} options={options} isNew={!draft.id} />
           <div className="mt-3 flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => setDraft(null)}>Cancel</Button>
             <Button size="sm" type="submit" loading={busy}>Save entry</Button>
@@ -205,7 +206,7 @@ function RecordForm({ def, record, onClose, onSaved, viewOnly = false }: { def: 
   const [draft, setDraft] = useState<Row>(record ?? def.defaults ?? {})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const options = useRefOptions(def.fields, session.company?.id)
-  const holds = def.shared ? session.canAnywhere : session.can
+  const holds = (key: string) => key === '*' || (def.shared ? session.canAnywhere : session.can)(key)
   const editable = isNew ? holds(def.create) : holds(def.edit) && !def.locked?.(record!) && !viewOnly
   const archived = record ? isArchived(def, record) : false
 
@@ -273,7 +274,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
   const { data, error, reload } = useLoad(() => list(def.table, def.companyOwned ? { company_id: companyId ?? null } : {}, def.order), [def.table, companyId])
   const options = useRefOptions(def.fields, companyId, data?.length)
   const name = namer(options, def.fields)
-  const holds = def.shared ? session.canAnywhere : session.can
+  const holds = (key: string) => key === '*' || (def.shared ? session.canAnywhere : session.can)(key)
   const id = params.get('id')
   const adding = params.has('new') && holds(def.create)
   const canEdit = holds(def.edit)
