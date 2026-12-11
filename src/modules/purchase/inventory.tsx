@@ -113,11 +113,11 @@ export function ReservationsPage() {
       <Panel>
         {data === undefined ? <Loading error={error} /> : rows.length === 0 ? <p className="text-sm text-silver-600">No reservations.</p> : (
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-silver-600"><th className="py-1">Item</th><th>Warehouse</th><th>Purpose</th><th className="text-right">Reserved</th><th className="text-right">Used</th><th>Status</th><th>Note</th><th /></tr></thead>
+            <thead><tr className="text-left text-xs text-silver-600"><th className="py-1">Item</th><th>Warehouse</th><th>Purpose</th><th className="text-right">Reserved</th><th className="text-right">Used</th><th className="pl-6">Status</th><th className="pl-4">Note</th><th /></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-silver-200">
-                  <td className="py-1.5 font-semibold text-navy-900">{lookups.name('itemCode', r.item_id)}</td><td>{r.warehouse_id ? lookups.name('warehouse', r.warehouse_id) : 'Any'}</td><td>{label(r.purpose)}</td><td className="text-right">{qty(r.qty)}</td><td className="text-right">{qty(r.consumed_qty)}</td><td><Status value={r.status} /></td><td>{r.note || '—'}</td>
+                  <td className="py-1.5 font-semibold text-navy-900">{lookups.name('itemCode', r.item_id)}</td><td>{r.warehouse_id ? lookups.name('warehouse', r.warehouse_id) : 'Any'}</td><td>{label(r.purpose)}</td><td className="text-right">{qty(r.qty)}</td><td className="text-right">{qty(r.consumed_qty)}</td><td className="pl-6"><Status value={r.status} /></td><td className="pl-4">{r.note || '—'}</td>
                   <td className="text-right">{manage && r.status === 'active' ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void run(async () => { await rpc('inv_release', { p_id: r.id, p_note: '' }); await reload() }, 'Released.')}>Release</Button> : null}</td>
                 </tr>
               ))}

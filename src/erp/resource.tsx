@@ -1,7 +1,7 @@
 /** One list-and-form screen, driven by a description of the table. */
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Eye, Pencil, Plus, Trash2 } from 'lucide-react'
 import { PageHeader, SearchInput } from '@/components/ui/Layout'
 import { Button } from '@/components/ui/Button'
 import { Checkbox } from '@/components/ui/Form'
@@ -198,7 +198,7 @@ function SimilarPanel({ def, draft, record }: { def: ResourceDef; draft: Row; re
   )
 }
 
-function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; record: Row | null; onClose: () => void; onSaved: (row: Row) => Promise<void> }) {
+function RecordForm({ def, record, onClose, onSaved, viewOnly = false }: { def: ResourceDef; record: Row | null; onClose: () => void; onSaved: (row: Row) => Promise<void>; viewOnly?: boolean }) {
   const session = useSession()
   const { run, busy } = useAction()
   const isNew = !record
@@ -206,7 +206,7 @@ function RecordForm({ def, record, onClose, onSaved }: { def: ResourceDef; recor
   const [errors, setErrors] = useState<Record<string, string>>({})
   const options = useRefOptions(def.fields, session.company?.id)
   const holds = def.shared ? session.canAnywhere : session.can
-  const editable = isNew ? holds(def.create) : holds(def.edit) && !def.locked?.(record!)
+  const editable = isNew ? holds(def.create) : holds(def.edit) && !def.locked?.(record!) && !viewOnly
   const archived = record ? isArchived(def, record) : false
 
   const save = async () => {
@@ -314,7 +314,8 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
   if (adding || record) {
     return (
       <RecordForm
-        key={record ? `${record.id}:${record.row_version}` : 'new'}
+        key={record ? `${record.id}:${record.row_version}:${params.get('mode') ?? ''}` : 'new'}
+        viewOnly={params.get('mode') === 'view'}
         def={def}
         record={record ?? null}
         onClose={() => setParams({}, { replace: true })}
@@ -342,7 +343,7 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
       </div>
       <TableShell>
         <Table>
-          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => (c.sortable === false ? <Th key={c.key}>{c.label}</Th> : <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={cycle} />))}{canEdit ? <Th className="text-right">Actions</Th> : null}</tr></THead>
+          <THead><tr><Th className="w-12">#</Th>{def.columns.map((c) => (c.sortable === false ? <Th key={c.key}>{c.label}</Th> : <SortTh key={c.key} label={c.label} sortKey={c.key} sort={sort} onSort={cycle} />))}<Th className="text-right">Actions</Th></tr></THead>
           <TBody>
             {shown.map((row, n) => (
               <TR key={row.id} onClick={() => setParams({ id: row.id })}>
@@ -351,15 +352,14 @@ export function ResourcePage({ def }: { def: ResourceDef }) {
                   const content = c.render ? c.render(row, name) : (row[c.key] ?? '') === '' ? '—' : String(row[c.key])
                   return <Td key={c.key}>{i === 0 ? <button type="button" className="text-left font-semibold text-navy-900 hover:underline">{content}</button> : content}</Td>
                 })}
-                {canEdit ? (
-                  <Td>
+                <Td>
                     <span className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                      <Button size="icon" variant="ghost" className="text-sky-700 hover:bg-sky-50" aria-label="Edit" title="Edit" onClick={() => setParams({ id: row.id })}><Pencil className="h-4 w-4" /></Button>
-                      {def.archive ? <Button size="icon" variant="ghost" className={isArchived(def, row) ? 'text-emerald-700 hover:bg-emerald-50' : 'text-amber-700 hover:bg-amber-50'} aria-label={isArchived(def, row) ? 'Restore' : 'Archive'} title={isArchived(def, row) ? 'Restore' : 'Archive'} disabled={busy} onClick={() => void toggleArchive(row)}>{isArchived(def, row) ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button> : null}
-                      {!canDelete(def, row) || def.locked?.(row) ? null : <Button size="icon" variant="ghost" className="text-rose-700 hover:bg-rose-50" aria-label="Delete" title="Delete" disabled={busy} onClick={() => void deleteRow(row)}><Trash2 className="h-4 w-4" /></Button>}
+                      <Button size="icon" variant="ghost" className="text-slate-600 hover:bg-slate-100" aria-label="View" title="View" onClick={() => setParams({ id: row.id, mode: 'view' })}><Eye className="h-4 w-4" /></Button>
+                      {canEdit ? <Button size="icon" variant="ghost" className="text-sky-700 hover:bg-sky-50" aria-label="Edit" title="Edit" onClick={() => setParams({ id: row.id })}><Pencil className="h-4 w-4" /></Button> : null}
+                      {def.archive && canEdit ? <Button size="icon" variant="ghost" className={isArchived(def, row) ? 'text-emerald-700 hover:bg-emerald-50' : 'text-amber-700 hover:bg-amber-50'} aria-label={isArchived(def, row) ? 'Restore' : 'Archive'} title={isArchived(def, row) ? 'Restore' : 'Archive'} disabled={busy} onClick={() => void toggleArchive(row)}>{isArchived(def, row) ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}</Button> : null}
+                      {!canEdit || !canDelete(def, row) || def.locked?.(row) ? null : <Button size="icon" variant="ghost" className="text-rose-700 hover:bg-rose-50" aria-label="Delete" title="Delete" disabled={busy} onClick={() => void deleteRow(row)}><Trash2 className="h-4 w-4" /></Button>}
                     </span>
                   </Td>
-                ) : null}
               </TR>
             ))}
             {rows.length === 0 ? <tr><td colSpan={def.columns.length + 2} className="px-4 py-10 text-center text-sm text-silver-600">No records.</td></tr> : null}

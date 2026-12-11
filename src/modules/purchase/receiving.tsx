@@ -159,10 +159,10 @@ export function InspectionsPage() {
       <Panel title="Recent inspections">
         {data.done.length === 0 ? <p className="text-sm text-silver-600">None yet.</p> : (
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-silver-600"><th className="py-1">Date</th><th>Item</th><th className="text-right">Accepted</th><th className="text-right">Rejected</th><th>Result</th><th>Reason</th></tr></thead>
+            <thead><tr className="text-left text-xs text-silver-600"><th className="py-1">Date</th><th>Item</th><th className="text-right">Accepted</th><th className="text-right">Rejected</th><th className="pl-6">Result</th><th className="pl-4">Reason</th></tr></thead>
             <tbody>
               {data.done.map((d) => { const gl = data.every.find((x) => x.id === d.grn_line_id); return (
-                <tr key={d.id} className="border-t border-silver-200"><td className="py-1">{formatDay(d.inspected_on)}</td><td>{gl?.item_id ? lookups.name('item', gl.item_id) : gl?.description || '—'}</td><td className="text-right">{qty(d.qty_accepted)}</td><td className="text-right">{qty(d.qty_rejected)}</td><td><Status value={d.result} /></td><td>{d.rejection_reason ? `${d.rejection_reason} (${label(d.disposition ?? '')})` : '—'}</td></tr>
+                <tr key={d.id} className="border-t border-silver-200"><td className="py-1">{formatDay(d.inspected_on)}</td><td>{gl?.item_id ? lookups.name('item', gl.item_id) : gl?.description || '—'}</td><td className="text-right">{qty(d.qty_accepted)}</td><td className="text-right">{qty(d.qty_rejected)}</td><td className="pl-6"><Status value={d.result} /></td><td className="pl-4">{d.rejection_reason ? `${d.rejection_reason} (${label(d.disposition ?? '')})` : '—'}</td></tr>
               ) })}
             </tbody>
           </table>
